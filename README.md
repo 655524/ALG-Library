@@ -51,10 +51,9 @@
 
 ## 接入方式
 
-### 方式一：通过 JitPack 引入（私有仓库需配置 Auth Token）
+### 方式一：通过 JitPack 引入（推荐）
 
-1. 在 [jitpack.io](https://jitpack.io/) 使用 GitHub 账号登录，授权访问私有仓库 `655524/ALG-Library`，并获取你的个人 **JitPack Auth Token**。
-2. 在项目的 `settings.gradle.kts` 中添加 JitPack 仓库（建议将 Token 存于 `local.properties` 或 `~/.gradle/gradle.properties` 中的 `authToken` 字段，切勿硬编码进 Git）：
+1. 在项目的 `settings.gradle.kts` 中添加 JitPack 仓库：
 
 ```kotlin
 dependencyResolutionManagement {
@@ -62,17 +61,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven {
-            url = uri("https://jitpack.io")
-            credentials {
-                username = providers.gradleProperty("authToken").orNull ?: ""
-            }
-        }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 ```
 
-3. 在应用模块的 `build.gradle.kts` 中添加依赖：
+2. 在应用模块的 `build.gradle.kts` 中添加依赖：
 
 ```kotlin
 dependencies {
