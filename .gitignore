@@ -1,0 +1,22 @@
+# Gradle & Build outputs
+.gradle/
+.kotlin/
+build/
+liquidglass/build/
+*.aar
+*.apk
+*.aab
+*.ap_
+
+# Local environment & IDE files
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+
+# Keystores & credentials
+*.jks
+*.keystore
+keystore.properties
