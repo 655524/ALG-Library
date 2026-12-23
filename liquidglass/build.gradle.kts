@@ -79,7 +79,7 @@ afterEvaluate {
                 version = project.findProperty("version")?.toString()
                     ?.takeIf { it.isNotBlank() && it != "unspecified" }
                     ?: System.getenv("VERSION")?.takeIf { it.isNotBlank() }
-                    ?: "1.0.0"
+                    ?: "1.1.0"
             }
         }
     }

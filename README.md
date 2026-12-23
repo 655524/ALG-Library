@@ -16,10 +16,11 @@
    - 用于底部悬浮导航栏水滴放大镜：垂直轴采用零边界阶跃穹顶折射曲线（`6.75 * t * (1 - t)^2`），保证折射后的导航栏上下边框与外侧平滑衔接；水平轴采用经典凸透镜水滴边缘放大曲线，叠加 7 波段光谱色散。
 3. **双层离屏光学采样导航栏（`LiquidGlassBottomNavBar`）**：
    - 未选中层渲染静态低饱和图标；离屏层以 `alpha = 0.001f` 维持绘制通道并被 `layerBackdrop` 以 100% 不透明度捕获为强调色图标；滑动玻璃水滴联合采样「背景 + 底座 + 离屏强调色层」，即使停在两个 Tab 之间，也仅水滴镜头内的像素呈现高亮强调色与边缘折射。
-4. **实战避坑与稳定性加固**：
+4. **实战避坑与稳定性加固（详见 [实战避坑手册 docs/PITFALLS.md](docs/PITFALLS.md)）**：
    - **非 `CornerBasedShape` 安全守卫**：`LiquidGlassSurface` / `LiquidGlassMorphCard` / `LiquidGlassDynamicMorphCard` 均在调用 `lens()` 前校验 `shape is CornerBasedShape`，防止传入 `SquircleShape` 等自定义路径形状时触发底层异常（沉淀自 `AI-Timetable v1.5.1` 修复）。
-   - **稳定状态栏高度（`rememberStableStatusBarTop`）**：结合 `getInsetsIgnoringVisibility(statusBars + displayCutout)` 按屏幕方向缓存高度，彻底消除从沉浸式页面返回时顶部渐进模糊与标题栏跳动。
-   - **滚动容器手势仲裁**：`AppleSlimSlider`（`scrollSafe = true`）与 `LiquidGlassSegmentedControl` 均内置横纵斜率阈值判断，在 `LazyColumn` / `verticalScroll` 弹层内上下滑动不会误触。
+   - **安全区定高居中玻璃弹层**：`LiquidGlassDialog` / `LiquidGlassPagerDialog` 默认采用 `RoundedCornerShape` 与 `BoxWithConstraints` 安全区高度约束，避免内嵌 `HorizontalPager` + 滚动内容时出现高度塌陷或翻页抖动。
+   - **稳定状态栏高度（`rememberStableStatusBarTop`）**：结合 `getInsetsIgnoringVisibility(statusBars + displayCutout)` 按屏幕方向缓存高度，彻底消除从沉浸式页面返回时顶部渐进模糊、标题栏与弹窗跳动。
+   - **非裁切玻璃角标与滚动容器手势仲裁**：`LiquidGlassCircleButton` 与 `LiquidGlassIconBadge` 原生支持不越界裁切的小红点/数字角标；`AppleSlimSlider`（`scrollSafe = true`）与 `LiquidGlassSegmentedControl` 均内置横纵斜率阈值判断，在 `LazyColumn` / `verticalScroll` 弹层内上下滑动不会误触。
 
 ---
 
@@ -33,7 +34,8 @@
 | `shape` | `SquircleShape`、`cachedRoundedCornerShape` | 阅读器 & 课表 | 解析精确 iOS G2 连续超椭圆（`CALayerCornerCurve.continuous`）与 120Hz 预缓存圆角池 |
 | `motion` | `rememberApplePressScaleState`、`morphTriggerVisibility`、`AnimatedLiquidDotsIcon`、`AnchorBoundsPx`、`toAnchorBoundsPx`、`blockChildPointerEvents` | 阅读器 & 课表 | Apple 弹簧按压缩放、锚点按钮显隐协同动画、3 圆点液态聚合/分裂图标、根窗口像素坐标捕获与防误触拦截 |
 | `shader` | `BackdropEffectScope.inwardPinchLens` | 阅读器 & 课表 | Android 13+ (API 33) 自定义 AGSL 混合透镜与 7 波段色散 `RuntimeShader` 扩展 |
-| `surface` | `LiquidGlassSurface`、`LiquidGlassCircleButton`、`LiquidGlassToastPill`、`LiquidGlassToastHost` | 阅读器 & 课表 | 通用液态玻璃容器（支持 `crystalClear` / `strongTint` / 按压发光 / 无 Backdrop 降级）、圆形玻璃图标按钮、顶部悬浮提示胶囊 |
+| `surface` | `LiquidGlassSurface`、`LiquidGlassCircleButton`、`LiquidGlassIconBadge`、`LiquidGlassBadge`、`LiquidGlassToastPill`、`LiquidGlassToastHost` | 阅读器 & 课表 | 通用液态玻璃容器（支持 `crystalClear` / `strongTint` / 按压发光 / 无 Backdrop 降级）、带红点/计数角标的圆形玻璃按钮、iOS 26 玻璃折射/渐变图标徽章、顶部悬浮提示胶囊 |
+| `dialog` | `LiquidGlassDialog`、`LiquidGlassPagerDialog`、`LiquidGlassPagerIndicator` | 课表 | 居中液态玻璃模态弹窗（安全区定高 + IME 避让 + 自动 `RoundedCornerShape` 防 `lens()` 崩溃）、开箱即用的多页新手引导/向导容器与弹性胶囊页码指示器 |
 | `navigation` | `LiquidGlassBottomNavBar`、`GlassNavItem`、`TopProgressiveBlurEdge` | 阅读器 & 课表 | 3–5 Tab 悬浮可拖拽水滴放大镜导航栏（带速度拉伸、触觉反馈、深色底图自适应）、顶部 3 层渐进可变模糊羽化带 |
 | `controls` | `LiquidGlassSegmentedControl`、`AppleSlimSlider` | 阅读器 & 课表 | 支持点击与拖拽的液态玻璃分段控制器；轨道微胀 + 拖拽透明水滴滑块 |
 | `morph` | `LiquidGlassMorphCard`、`LiquidGlassDynamicMorphCard`、`LiquidGlassAnchoredMorphPopover`、`LiquidGlassMultiStageMorphOrb`、`AppleMenuOrbGlyph` | 阅读器 & 课表 | 静态/动态 120Hz 变形玻璃卡片；从任意按钮/列表行原地膨胀的锚点变形弹层；抽离自阅读器的多阶段右下角悬浮球原地变形容器 |
@@ -70,7 +72,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.655524:ALG-Library:v1.0.0")
+    implementation("com.github.655524:ALG-Library:v1.1.0")
 }
 ```
 
@@ -235,6 +237,53 @@ LiquidGlassMultiStageMorphOrb(
     }
 }
 ```
+
+### 4. 居中液态玻璃多页弹窗与玻璃图标徽章（`v1.1.0` 新增）
+
+```kotlin
+// 带红点/数字角标的圆形液态玻璃按钮（角标位于圆弧裁切外层，不会被切边）
+LiquidGlassCircleButton(
+    backdrop = shellBackdrop,
+    icon = Icons.Rounded.Notifications,
+    contentDescription = "通知",
+    badgeCount = 3,
+    onClick = { showGuide = true },
+)
+
+// iOS 26 液态玻璃图标徽章（传入 backdrop 开启真实折射；传入 containerBrush 切换渐变玻璃质感）
+LiquidGlassIconBadge(
+    icon = Icons.Rounded.Star,
+    backdrop = shellBackdrop,
+    size = 52.dp,
+    showBadgeDot = true,
+    onClick = { /* ... */ },
+)
+
+// 安全区定高多页引导弹窗（内置 RoundedCornerShape 防 lens() 崩溃 & 弹性胶囊指示器）
+LiquidGlassPagerDialog(
+    visible = showGuide,
+    backdrop = shellBackdrop,
+    pageCount = 3,
+    onDismissRequest = { showGuide = false },
+    footer = { currentPage, total, goToPage, dismiss ->
+        ApplePrimaryButton(
+            text = if (currentPage < total - 1) "下一步" else "开始体验",
+            onClick = { if (currentPage < total - 1) goToPage(currentPage + 1) else dismiss() },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    },
+) { page ->
+    Text("第 ${page + 1} 页内容", fontWeight = FontWeight.Bold)
+}
+```
+
+---
+
+## 实战避坑沉淀
+
+所有在真实项目中遇到的 AGSL 透镜限制、`HorizontalPager` 跳转打断、沉浸式状态栏跳动、120Hz 掉帧与角标裁切等避坑经验均持续归档在：
+
+👉 **[docs/PITFALLS.md](docs/PITFALLS.md)**
 
 ---
 

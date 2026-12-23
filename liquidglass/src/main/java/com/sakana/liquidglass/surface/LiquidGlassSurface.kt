@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -415,7 +417,9 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Circular Liquid Glass icon button with true spherical lens refraction & tactile press illumination.
+ * Circular Liquid Glass icon button with true spherical lens refraction, tactile press
+ * illumination, and optional unclipped notification dot or counter badge ([showBadgeDot] /
+ * [badgeCount]) positioned cleanly outside the circular glass clip boundary.
  */
 @Composable
 fun LiquidGlassCircleButton(
@@ -428,27 +432,48 @@ fun LiquidGlassCircleButton(
     iconSize: Dp = 20.dp,
     crystalClear: Boolean = false,
     iconTint: Color = LiquidGlassTheme.colors.labelPrimary,
+    showBadgeDot: Boolean = false,
+    badgeCount: Int = 0,
+    badgeColor: Color = LiquidGlassTheme.colors.secondaryAccent,
+    badgeContentColor: Color = Color.White,
 ) {
-    LiquidGlassSurface(
-        backdrop = backdrop,
-        shape = CircleShape,
-        blurRadius = if (crystalClear) 2.8.dp else 4.5.dp,
-        refractionHeight = if (crystalClear) 15.dp else 11.dp,
-        refractionAmount = if (crystalClear) 28.dp else 20.dp,
-        chromaticAberration = true,
-        crystalClear = crystalClear,
-        elevation = 8.dp,
-        onClick = onClick,
+    val hasBadge = badgeCount > 0 || showBadgeDot
+    Box(
         modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = iconTint,
-            modifier = Modifier
-                .size(iconSize)
-                .align(Alignment.Center),
-        )
+        LiquidGlassSurface(
+            backdrop = backdrop,
+            shape = CircleShape,
+            blurRadius = if (crystalClear) 2.8.dp else 4.5.dp,
+            refractionHeight = if (crystalClear) 15.dp else 11.dp,
+            refractionAmount = if (crystalClear) 28.dp else 20.dp,
+            chromaticAberration = true,
+            crystalClear = crystalClear,
+            elevation = 8.dp,
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier
+                    .size(iconSize)
+                    .align(Alignment.Center),
+            )
+        }
+        if (hasBadge) {
+            LiquidGlassBadge(
+                count = badgeCount,
+                showDot = showBadgeDot,
+                containerColor = badgeColor,
+                contentColor = badgeContentColor,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp),
+            )
+        }
     }
 }
 
