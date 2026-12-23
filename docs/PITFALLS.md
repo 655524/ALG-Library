@@ -151,3 +151,46 @@
   - 放进纵向滚动容器的滑块务必传 `AppleSlimSlider(..., scrollSafe = true)`；
   - `LiquidGlassSegmentedControl` 默认已内置横纵斜率仲裁，纵向位移超过阈值立即放权给父滚动容器并回弹预览态；
   - 编写自定义水平拖拽控件时，同样在 `awaitEachGesture` 内比较 `abs(dx)` 与 `abs(dy)` 与 `viewConfiguration.touchSlop`，切勿在 `awaitFirstDown` 后立即无条件 `change.consume()`。
+
+---
+
+## 9. 禁止将 `AndroidView(WebView)` 等原生硬件视图与 Compose UI 一同包裹在 `layerBackdrop` 内
+
+- **来源案例**：`AI-Timetable v1.6.0` → `v1.6.1`（教务导课页顶部地址栏整块刷白消失）。
+- **现象**：
+  页面空态初次打开时，与 `AndroidView(WebView)` 同处一个 `Column.layerBackdrop(...)` 内的顶部地址栏（关闭按钮、输入框、刷新按钮、状态条、分割线）整块变纯白不可见，而 `layerBackdrop` 外部的卡片和底部悬浮栏正常显示。
+- **根因**：
+  `LayerBackdropNode.draw` 每帧调用两次 `drawContent()`（第二次录进离屏 `GraphicsLayer` / `RenderNode`）。在 Android 14+ / Chromium WebView 上，将原生硬件 `WebView` 双次录制进离屏图层（尤其空网页未触发后续重绘时）会干扰渲染状态，导致同组 Compose 兄弟节点被刷白。
+- **反例**：
+  ```kotlin
+  // 危险：layerBackdrop 同时包裹纯 Compose 顶栏与原生 WebView
+  Column(
+      modifier = Modifier
+          .fillMaxSize()
+          .layerBackdrop(backdrop),
+  ) {
+      TopBar() // 在部分 Android 14+ / 定制 ROM 上会被整块刷白！
+      AndroidView(factory = { WebView(it) })
+  }
+  ```
+- **正确做法**：
+  1. 顶部栏等不需要被下方玻璃采样的纯 Compose UI 彻底移出 `layerBackdrop`。
+  2. 严禁把 `AndroidView(WebView)`（以及 `SurfaceView` / `TextureView` 等原生硬件渲染视图）包裹进 `layerBackdrop`。
+  3. 当 `WebView` 处于活跃状态时，其上方悬浮玻璃控件传 `backdrop = null` 启用库内置的高光半透明降级材质；仅在纯 Compose 空态或非原生视图页面启用实时 `layerBackdrop`：
+     ```kotlin
+     val emptyStateBackdrop = rememberLiquidGlassBackdrop()
+     val activeBackdrop = if (hasLoadedUrl) null else emptyStateBackdrop
+
+     Column(modifier = Modifier.fillMaxSize()) {
+         TopBar() // 完全脱离 layerBackdrop，永不被刷白
+         if (!hasLoadedUrl) {
+             EmptyStateContent(modifier = Modifier.weight(1f).layerBackdrop(emptyStateBackdrop))
+         } else {
+             AndroidView(
+                 factory = { WebView(it) },
+                 modifier = Modifier.weight(1f), // 不包裹任何 layerBackdrop
+             )
+         }
+     }
+     LiquidGlassSurface(backdrop = activeBackdrop) { /* 底部悬浮栏 */ }
+     ```

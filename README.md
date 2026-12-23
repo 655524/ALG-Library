@@ -281,7 +281,7 @@ LiquidGlassPagerDialog(
 
 ## 实战避坑沉淀
 
-所有在真实项目中遇到的 AGSL 透镜限制、`HorizontalPager` 跳转打断、沉浸式状态栏跳动、120Hz 掉帧与角标裁切等避坑经验均持续归档在：
+所有在真实项目中遇到的 AGSL 透镜限制、`HorizontalPager` 跳转打断、沉浸式状态栏跳动、120Hz 掉帧、角标裁切与 `AndroidView(WebView)` 混用 `layerBackdrop` 刷白等避坑经验均持续归档在：
 
 👉 **[docs/PITFALLS.md](docs/PITFALLS.md)**
 
