@@ -16,7 +16,12 @@
    - 用于底部悬浮导航栏水滴放大镜：垂直轴采用零边界阶跃穹顶折射曲线（`6.75 * t * (1 - t)^2`），保证折射后的导航栏上下边框与外侧平滑衔接；水平轴采用经典凸透镜水滴边缘放大曲线，叠加 7 波段光谱色散。
 3. **双层离屏光学采样导航栏（`LiquidGlassBottomNavBar`）**：
    - 未选中层渲染静态低饱和图标；离屏层以 `alpha = 0.001f` 维持绘制通道并被 `layerBackdrop` 以 100% 不透明度捕获为强调色图标；滑动玻璃水滴联合采样「背景 + 底座 + 离屏强调色层」，即使停在两个 Tab 之间，也仅水滴镜头内的像素呈现高亮强调色与边缘折射。
-4. **实战避坑与稳定性加固（详见 [实战避坑手册 docs/PITFALLS.md](docs/PITFALLS.md)）**：
+4. **统一设计规范与无障碍升级（`v1.2.0` 新增）**：
+   - **完整 Token 底座**：新增 `LiquidGlassSpacing`（8dp 宏观 + 4dp 微观）、`LiquidGlassRadii`、`LiquidGlassTypography`（对齐 Apple HIG 2025-12 Default/Emphasized 字重，`11.sp` 硬下限）、`LiquidGlassWindowSizeClass`（5 档 M3/Ant 统一断点 + 4/8/12 主网格 & 24 列仪表盘子网格）。
+   - **Apple HIG 2026 Liquid Glass 材质分层与降级**：支持 `reduceTransparency`（一键切至高不透明实体表面）与 `highContrast`（高对比度配色与描边）；`LiquidGlassSurface(crystalClear = true)` 新增 `clearDimmingAlpha`（亮底富视觉背景建议 `0.35f` 压暗层）。**Regular 玻璃用于文字密集的弹窗/导航/弹层，Clear 仅用于富视觉媒体背景，普通内容层使用 `AppleSectionCard`。**
+   - **无障碍全覆盖**：所有交互控件默认保证 **`48.dp` 最小触控热区**（含滑块、分段器、圆形按钮、胶囊筛选器、可点击页码点）；为 `LiquidGlassBottomNavBar`、`LiquidGlassSegmentedControl`、`AppleSlimSlider`、`AppleSwitchRow` 等补齐完整 TalkBack 语义并隔离离屏 `alpha = 0.001f` 图层；弹窗/锚点弹层内置 `BackHandler` 与焦点分组。
+   - **WCAG 2.2 AA 对比度达标**：新增 `onAccent`（修复深色 Sakana 雾海青主按钮对比度至 `6.55:1`）与 `onSecondaryAccent`（修复锦鲤珊瑚橙角标对比度至 `7.32:1` / `8.14:1`），校准 `labelTertiary` 与浅色 `success`。
+5. **实战避坑与稳定性加固（详见 [设计规范 docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md) · [实战避坑手册 docs/PITFALLS.md](docs/PITFALLS.md)）**：
    - **非 `CornerBasedShape` 安全守卫**：`LiquidGlassSurface` / `LiquidGlassMorphCard` / `LiquidGlassDynamicMorphCard` 均在调用 `lens()` 前校验 `shape is CornerBasedShape`，防止传入 `SquircleShape` 等自定义路径形状时触发底层异常（沉淀自 `AI-Timetable v1.5.1` 修复）。
    - **安全区定高居中玻璃弹层**：`LiquidGlassDialog` / `LiquidGlassPagerDialog` 默认采用 `RoundedCornerShape` 与 `BoxWithConstraints` 安全区高度约束，避免内嵌 `HorizontalPager` + 滚动内容时出现高度塌陷或翻页抖动。
    - **稳定状态栏高度（`rememberStableStatusBarTop`）**：结合 `getInsetsIgnoringVisibility(statusBars + displayCutout)` 按屏幕方向缓存高度，彻底消除从沉浸式页面返回时顶部渐进模糊、标题栏与弹窗跳动。
@@ -30,7 +35,7 @@
 
 | 子包 | 核心类 / 组件 | 来源沉淀 | 功能说明 |
 | :--- | :--- | :--- | :--- |
-| `theme` | `LiquidGlassTheme`、`LiquidGlassColors`、`LiquidGlassPalettes`、`rememberStableStatusBarTop`、`rememberLiquidGlassBackdrop` | 阅读器 & 课表解耦 | 脱离业务的主题 Token；内置 `AppleLight/Dark`（经典蓝）与 `SakanaLight/Dark`（雾海青 `#4A777D` + 锦鲤珊瑚橙 `#FF7868`）两套预设 |
+| `theme` | `LiquidGlassTheme`、`LiquidGlassColors`、`LiquidGlassPalettes`、`LiquidGlassSpacing`、`LiquidGlassRadii`、`LiquidGlassTypography`、`LiquidGlassAccessibilityConfig`、`LiquidGlassWindowSizeClass`、`rememberLiquidGlassLayoutMetrics`、`rememberStableStatusBarTop`、`rememberLiquidGlassBackdrop` | 阅读器 & 课表解耦 & v1.2 规范底座 | 统一设计 Token 底座、5 档响应式断点、无障碍降级开关（`reduceTransparency` / `highContrast`）；内置 `AppleLight/Dark` 与 `SakanaLight/Dark` 预设（全通过 WCAG 2.2 AA） |
 | `shape` | `SquircleShape`、`cachedRoundedCornerShape` | 阅读器 & 课表 | 解析精确 iOS G2 连续超椭圆（`CALayerCornerCurve.continuous`）与 120Hz 预缓存圆角池 |
 | `motion` | `rememberApplePressScaleState`、`morphTriggerVisibility`、`AnimatedLiquidDotsIcon`、`AnchorBoundsPx`、`toAnchorBoundsPx`、`blockChildPointerEvents` | 阅读器 & 课表 | Apple 弹簧按压缩放、锚点按钮显隐协同动画、3 圆点液态聚合/分裂图标、根窗口像素坐标捕获与防误触拦截 |
 | `shader` | `BackdropEffectScope.inwardPinchLens` | 阅读器 & 课表 | Android 13+ (API 33) 自定义 AGSL 混合透镜与 7 波段色散 `RuntimeShader` 扩展 |
@@ -72,7 +77,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.655524:ALG-Library:v1.1.0")
+    implementation("com.github.655524:ALG-Library:v1.2.0")
 }
 ```
 
@@ -110,6 +115,8 @@ fun MyLiquidGlassApp() {
     LiquidGlassTheme(
         darkTheme = isDark,
         colors = palette,
+        reduceTransparency = false, // 响应系统「降低透明度」设置
+        highContrast = false,       // 响应系统「增强对比度」设置
         configureSystemBars = true,
     ) {
         val shellBackdrop = rememberLiquidGlassBackdrop()
@@ -198,7 +205,7 @@ LiquidGlassAnchoredMorphPopover(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(18.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("偏好设置", fontWeight = FontWeight.Bold)
@@ -279,11 +286,10 @@ LiquidGlassPagerDialog(
 
 ---
 
-## 实战避坑沉淀
+## 规范与实战避坑文档
 
-所有在真实项目中遇到的 AGSL 透镜限制、`HorizontalPager` 跳转打断、沉浸式状态栏跳动、120Hz 掉帧、角标裁切与 `AndroidView(WebView)` 混用 `layerBackdrop` 刷白等避坑经验均持续归档在：
-
-👉 **[docs/PITFALLS.md](docs/PITFALLS.md)**
+- 👉 **[统一 UI 设计规范 docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md)**：提炼自 Apple HIG（含 iOS 26 Liquid Glass）、M3、Fluent 2、Carbon、Atlassian 与 Ant Design v6 的统一间距/圆角/排版/断点/无障碍/对比度规范与 API 映射。
+- 👉 **[实战避坑手册 docs/PITFALLS.md](docs/PITFALLS.md)**：持续归档真实项目中的 AGSL 透镜限制、`HorizontalPager` 跳转打断、沉浸式状态栏跳动、120Hz 掉帧、TalkBack 语义、`IntrinsicSize` 崩溃、Clear 玻璃亮底压暗与 `AndroidView(WebView)` 刷白等经验。
 
 ---
 

@@ -38,6 +38,7 @@ fun TopProgressiveBlurEdge(
     tintColor: Color = LiquidGlassTheme.colors.background,
 ) {
     val colors = LiquidGlassTheme.colors
+    val a11y = LiquidGlassTheme.accessibility
     val liveStatusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val stableStatusBarHeight = LocalStableStatusBarTop.current
     val statusBarHeight = if (stableStatusBarHeight > 0.dp) stableStatusBarHeight else liveStatusBarHeight
@@ -48,56 +49,66 @@ fun TopProgressiveBlurEdge(
             .fillMaxWidth()
             .height(totalHeight),
     ) {
-        // Band 1: Full height gentle blur (7dp) fading smoothly to zero
-        ProgressiveBlurBand(
-            backdrop = backdrop,
-            blurRadius = 7.dp,
-            height = totalHeight,
-            maskStops = arrayOf(
-                0.00f to Color.Black,
-                0.50f to Color.Black,
-                0.76f to Color.Black.copy(alpha = 0.48f),
-                1.00f to Color.Transparent,
-            ),
-        )
+        if (!a11y.reduceTransparency) {
+            // Band 1: Full height gentle blur (7dp) fading smoothly to zero
+            ProgressiveBlurBand(
+                backdrop = backdrop,
+                blurRadius = 7.dp,
+                height = totalHeight,
+                maskStops = arrayOf(
+                    0.00f to Color.Black,
+                    0.50f to Color.Black,
+                    0.76f to Color.Black.copy(alpha = 0.48f),
+                    1.00f to Color.Transparent,
+                ),
+            )
 
-        // Band 2: Upper 82% medium creamy blur (15dp) fading smoothly
-        ProgressiveBlurBand(
-            backdrop = backdrop,
-            blurRadius = 15.dp,
-            height = totalHeight * 0.82f,
-            maskStops = arrayOf(
-                0.00f to Color.Black,
-                0.46f to Color.Black,
-                0.74f to Color.Black.copy(alpha = 0.42f),
-                1.00f to Color.Transparent,
-            ),
-        )
+            // Band 2: Upper 82% medium creamy blur (15dp) fading smoothly
+            ProgressiveBlurBand(
+                backdrop = backdrop,
+                blurRadius = 15.dp,
+                height = totalHeight * 0.82f,
+                maskStops = arrayOf(
+                    0.00f to Color.Black,
+                    0.46f to Color.Black,
+                    0.74f to Color.Black.copy(alpha = 0.42f),
+                    1.00f to Color.Transparent,
+                ),
+            )
 
-        // Band 3: Status-bar zone dense blur (24dp) melting seamlessly into band 2
-        ProgressiveBlurBand(
-            backdrop = backdrop,
-            blurRadius = 24.dp,
-            height = totalHeight * 0.64f,
-            maskStops = arrayOf(
-                0.00f to Color.Black,
-                0.48f to Color.Black,
-                0.78f to Color.Black.copy(alpha = 0.32f),
-                1.00f to Color.Transparent,
-            ),
-        )
+            // Band 3: Status-bar zone dense blur (24dp) melting seamlessly into band 2
+            ProgressiveBlurBand(
+                backdrop = backdrop,
+                blurRadius = 24.dp,
+                height = totalHeight * 0.64f,
+                maskStops = arrayOf(
+                    0.00f to Color.Black,
+                    0.48f to Color.Black,
+                    0.78f to Color.Black.copy(alpha = 0.32f),
+                    1.00f to Color.Transparent,
+                ),
+            )
+        }
 
         // Subtle atmospheric top tint keeping status bar clock & icons readable over any scrolled art
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.00f to tintColor.copy(alpha = if (colors.isDark) 0.52f else 0.44f),
-                        0.52f to tintColor.copy(alpha = if (colors.isDark) 0.22f else 0.18f),
-                        0.82f to tintColor.copy(alpha = if (colors.isDark) 0.05f else 0.04f),
-                        1.00f to Color.Transparent,
-                    )
+                    if (a11y.reduceTransparency) {
+                        Brush.verticalGradient(
+                            0.00f to tintColor.copy(alpha = 0.96f),
+                            0.68f to tintColor.copy(alpha = 0.88f),
+                            1.00f to Color.Transparent,
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            0.00f to tintColor.copy(alpha = if (colors.isDark) 0.52f else 0.44f),
+                            0.52f to tintColor.copy(alpha = if (colors.isDark) 0.22f else 0.18f),
+                            0.82f to tintColor.copy(alpha = if (colors.isDark) 0.05f else 0.04f),
+                            1.00f to Color.Transparent,
+                        )
+                    }
                 ),
         )
     }

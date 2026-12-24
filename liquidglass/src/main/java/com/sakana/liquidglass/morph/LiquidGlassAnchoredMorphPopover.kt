@@ -1,5 +1,6 @@
 package com.sakana.liquidglass.morph
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -36,6 +37,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,6 +52,7 @@ import com.sakana.liquidglass.motion.morphHeightProgress
 import com.sakana.liquidglass.motion.morphWidthProgress
 import com.sakana.liquidglass.shape.cachedRoundedCornerShape
 import com.sakana.liquidglass.theme.LiquidGlassTheme
+import com.sakana.liquidglass.theme.LocalStableStatusBarTop
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -68,17 +73,24 @@ fun LiquidGlassAnchoredMorphPopover(
     expandedHeight: Dp,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    expandedCornerRadius: Dp = 28.dp,
+    expandedCornerRadius: Dp = LiquidGlassTheme.radii.xxl,
     preferHorizontalCenter: Boolean = false,
     preferVerticalCenter: Boolean = false,
     dismissOnOutsideTap: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     scrimAlphaBoost: Boolean = false,
     triggerStyle: MorphTriggerStyle = MorphTriggerStyle.CircleGlass,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val layoutMetrics = LiquidGlassTheme.layout
     val density = LocalDensity.current
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    BackHandler(enabled = visible && dismissOnBackPress) {
+        onDismiss()
+    }
 
     var latchedAnchor by remember { mutableStateOf(anchorBounds) }
     var lastOpenedAnchor by remember { mutableStateOf<AnchorBoundsPx?>(null) }
@@ -144,7 +156,9 @@ fun LiquidGlassAnchoredMorphPopover(
 
     if (!keepMounted) return
 
-    val statusBarTopPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
+    val liveStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val stableStatusTop = LocalStableStatusBarTop.current
+    val statusBarTopPx = with(density) { maxOf(liveStatusTop, stableStatusTop).toPx() }
     val navBarBottomPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx() }
     val imeBottomPx = with(density) { WindowInsets.ime.asPaddingValues().calculateBottomPadding().toPx() }
     val scrimMaxAlpha = when {
@@ -166,9 +180,9 @@ fun LiquidGlassAnchoredMorphPopover(
     ) {
         val rootWPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val rootHPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val edgePadPx = with(density) { 12.dp.toPx() }
-        val topSafePx = statusBarTopPx + with(density) { 8.dp.toPx() }
-        val bottomSafePx = max(navBarBottomPx, imeBottomPx) + with(density) { 14.dp.toPx() }
+        val edgePadPx = with(density) { layoutMetrics.margin.toPx() }
+        val topSafePx = statusBarTopPx + with(density) { spacing.space100.toPx() }
+        val bottomSafePx = max(navBarBottomPx, imeBottomPx) + with(density) { spacing.space200.toPx() }
 
         val rawTargetWPx = min(with(density) { expandedWidth.toPx() }, rootWPx - edgePadPx * 2f).coerceAtLeast(120f)
         val rawTargetHPx = min(with(density) { expandedHeight.toPx() }, (rootHPx - topSafePx - bottomSafePx).coerceAtLeast(140f))
@@ -186,7 +200,7 @@ fun LiquidGlassAnchoredMorphPopover(
         val targetWPx = rawTargetWPx
         val targetHPx = rawTargetHPx
 
-        val fallbackSizePx = with(density) { 36.dp.toPx() }
+        val fallbackSizePx = with(density) { spacing.minTouchTarget.toPx() }
         val anchor = latchedAnchor?.let { raw ->
             AnchorBoundsPx(
                 left = raw.left - hostOriginX,
@@ -196,7 +210,7 @@ fun LiquidGlassAnchoredMorphPopover(
             )
         } ?: AnchorBoundsPx(
             left = rootWPx - with(density) { 56.dp.toPx() },
-            top = topSafePx + with(density) { 16.dp.toPx() },
+            top = topSafePx + with(density) { spacing.space200.toPx() },
             width = fallbackSizePx,
             height = fallbackSizePx,
         )
@@ -217,7 +231,7 @@ fun LiquidGlassAnchoredMorphPopover(
                 (anchorCx - targetWPx * 0.5f).coerceIn(edgePadPx, (rootWPx - targetWPx - edgePadPx).coerceAtLeast(edgePadPx))
             }
             else -> {
-                val rawTargetLeft = aL + aW + with(density) { 10.dp.toPx() } - targetWPx
+                val rawTargetLeft = aL + aW + with(density) { spacing.space100.toPx() } - targetWPx
                 rawTargetLeft.coerceIn(edgePadPx, (rootWPx - targetWPx - edgePadPx).coerceAtLeast(edgePadPx))
             }
         }
@@ -225,7 +239,7 @@ fun LiquidGlassAnchoredMorphPopover(
         val usableHPx = (rootHPx - topSafePx - bottomSafePx).coerceAtLeast(targetHPx)
         val maxTargetTop = (rootHPx - bottomSafePx - targetHPx).coerceAtLeast(topSafePx)
         val centeredTop = (topSafePx + (usableHPx - targetHPx) * 0.5f).coerceIn(topSafePx, maxTargetTop)
-        val nearTopEdgePx = with(density) { 88.dp.toPx() }
+        val nearTopEdgePx = with(density) { 80.dp.toPx() }
         val targetTop = when {
             preferVerticalCenter -> centeredTop
             preferHorizontalCenter && (aT - topSafePx) > nearTopEdgePx -> {
@@ -241,7 +255,7 @@ fun LiquidGlassAnchoredMorphPopover(
                 val spaceBelow = (rootHPx - bottomSafePx) - aT
                 val spaceAbove = (aT + aH) - topSafePx
                 val openDownward = spaceBelow >= targetHPx || spaceBelow >= spaceAbove
-                val verticalNudgePx = with(density) { 10.dp.toPx() }
+                val verticalNudgePx = with(density) { spacing.space100.toPx() }
                 if (openDownward) {
                     (aT - verticalNudgePx).coerceIn(topSafePx, maxTargetTop)
                 } else {
@@ -270,10 +284,11 @@ fun LiquidGlassAnchoredMorphPopover(
         val targetHDp = with(density) { targetHPx.toDp() }
         val contentOrigin = TransformOrigin(pivotX, pivotY)
 
-        // Tap-outside dismiss layer
+        // Tap-outside dismiss layer (hidden from TalkBack traversal)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clearAndSetSemantics {}
                 .drawBehind {
                     if (scrimMaxAlpha > 0f) {
                         val a = scrimMaxAlpha * progressAnim.value.coerceIn(0f, 1f)
@@ -302,18 +317,18 @@ fun LiquidGlassAnchoredMorphPopover(
             else -> triggerStyle
         }
         val startW = when (effectiveStyle) {
-            MorphTriggerStyle.BareIcon -> with(density) { 48.dp.toPx() }.coerceAtMost(targetWPx)
+            MorphTriggerStyle.BareIcon -> with(density) { spacing.space600.toPx() }.coerceAtMost(targetWPx)
             else -> aW
         }
         val startH = when (effectiveStyle) {
-            MorphTriggerStyle.BareIcon -> with(density) { 34.dp.toPx() }.coerceAtMost(targetHPx)
+            MorphTriggerStyle.BareIcon -> with(density) { 36.dp.toPx() }.coerceAtMost(targetHPx)
             else -> aH
         }
         val startL = (anchorCx - startW * 0.5f).coerceIn(edgePadPx, (rootWPx - edgePadPx - startW).coerceAtLeast(edgePadPx))
         val startT = (anchorCy - startH * 0.5f).coerceIn(topSafePx, (rootHPx - bottomSafePx - startH).coerceAtLeast(topSafePx))
         val startContentScale = if (effectiveStyle == MorphTriggerStyle.BareIcon) 0.76f else 0.80f
-        val rowCardDriftYPx = with(density) { (-12.dp).toPx() }
-        val openNudgePx = with(density) { 10.dp.toPx() }
+        val rowCardDriftYPx = with(density) { (-spacing.space150).toPx() }
+        val openNudgePx = with(density) { spacing.space100.toPx() }
 
         fun resolveTargetLeft(curTargetW: Float): Float = when {
             preferHorizontalCenter -> {
@@ -368,7 +383,7 @@ fun LiquidGlassAnchoredMorphPopover(
                 val curWDp = lerp(startW, curTargetW, tx).coerceAtLeast(startW) * invDensity
                 val curHDp = lerp(startH, curTargetH, ty).coerceAtLeast(startH) * invDensity
                 val capsuleR = when (effectiveStyle) {
-                    MorphTriggerStyle.RowCard -> min(min(curWDp, curHDp) * 0.5f, 14f)
+                    MorphTriggerStyle.RowCard -> min(min(curWDp, curHDp) * 0.5f, 12f)
                     else -> min(curWDp, curHDp) * 0.5f
                 }
                 val radiusBlend = ((t.coerceIn(0f, 1f) - 0.08f) / 0.58f).coerceIn(0f, 1f)
@@ -452,6 +467,7 @@ fun LiquidGlassAnchoredMorphPopover(
                         placeable.place(bLeft.roundToInt(), bTop.roundToInt())
                     }
                 }
+                .semantics { isTraversalGroup = true }
                 .clickable(
                     enabled = visible,
                     interactionSource = cardNoOpInteraction,

@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +49,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -70,13 +78,15 @@ fun LiquidGlassSegmentedControl(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.md,
     fontSizeSp: Float = 13f,
-    itemHeight: Dp = 34.dp,
+    itemHeight: Dp = 36.dp,
     accentPill: Boolean = false,
     accentColor: Color = LiquidGlassTheme.colors.accent,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val a11y = LiquidGlassTheme.accessibility
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -84,6 +94,8 @@ fun LiquidGlassSegmentedControl(
     val safeSelected = selectedIndex.coerceIn(0, count - 1)
     val latestSelected by rememberUpdatedState(safeSelected)
     val latestOnSelect by rememberUpdatedState(onSelect)
+    val resolvedAccentTextColor = if (accentColor == colors.accent) colors.onAccent else Color.White
+    val dynamicItemHeight = maxOf(itemHeight, (fontSizeSp * density.fontScale * 1.6f).dp + spacing.space150)
 
     var isPressedOrDragging by remember { mutableStateOf(false) }
     var previewIndex by remember(safeSelected) { mutableIntStateOf(safeSelected) }
@@ -125,30 +137,42 @@ fun LiquidGlassSegmentedControl(
     )
 
     val trackShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val pillShape = remember(cornerRadius) { RoundedCornerShape((cornerRadius - 2.5.dp).coerceAtLeast(8.dp)) }
-    val trackBg = if (colors.isDark) Color.White.copy(alpha = 0.085f) else Color.Black.copy(alpha = 0.065f)
-    val trackBorder = if (colors.isDark) Color.White.copy(alpha = 0.075f) else Color.Black.copy(alpha = 0.14f)
+    val pillShape = remember(cornerRadius) { RoundedCornerShape((cornerRadius - 4.dp).coerceAtLeast(8.dp)) }
+    val trackBg = if (colors.isDark) Color.White.copy(alpha = if (a11y.reduceTransparency) 0.14f else 0.085f) else Color.Black.copy(alpha = if (a11y.reduceTransparency) 0.09f else 0.065f)
+    val trackBorder = if (a11y.highContrast) {
+        if (colors.isDark) Color.White.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.36f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.075f)
+    } else {
+        Color.Black.copy(alpha = 0.14f)
+    }
 
-    // Outer Box is intentionally UNCLIPPED so the crystal glass pill smoothly overflows above/below when dragged
+    // Outer Box ensures >= 48dp minimum touch target and stays UNCLIPPED so the glass pill overflows when dragged
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(itemHeight + 6.dp),
+            .heightIn(min = spacing.minTouchTarget),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(trackShape)
-                .background(trackBg)
-                .border(0.65.dp, trackBorder, trackShape),
-        )
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(3.dp),
+                .fillMaxWidth()
+                .height(dynamicItemHeight + spacing.space100),
+            contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(trackShape)
+                    .background(trackBg)
+                    .border(if (a11y.highContrast) 1.dp else 0.65.dp, trackBorder, trackShape),
+            )
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(spacing.space050),
+            ) {
             val itemWidthDp = maxWidth / count
             val totalWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
             val itemWidthPx = totalWidthPx / count
@@ -342,14 +366,17 @@ fun LiquidGlassSegmentedControl(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .selectableGroup(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     items.forEachIndexed { idx, label ->
                         val selected = idx == previewIndex
+                        val isCommittedSelected = idx == safeSelected
                         val textColor by animateColorAsState(
                             targetValue = when {
-                                selected && accentPill -> Color.White
+                                selected && accentPill -> resolvedAccentTextColor
                                 selected -> colors.labelPrimary
                                 else -> colors.labelSecondary
                             },
@@ -365,11 +392,23 @@ fun LiquidGlassSegmentedControl(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    this.selected = isCommittedSelected
+                                    onClick(label = label) {
+                                        if (idx != latestSelected) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            latestOnSelect(idx)
+                                        }
+                                        true
+                                    }
+                                }
                                 .graphicsLayer {
                                     val s = labelScaleState.value
                                     scaleX = s
                                     scaleY = s
-                                },
+                                }
+                                .padding(horizontal = spacing.space050),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -378,6 +417,7 @@ fun LiquidGlassSegmentedControl(
                                 fontSize = fontSizeSp.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -385,4 +425,5 @@ fun LiquidGlassSegmentedControl(
             }
         }
     }
+}
 }

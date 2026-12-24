@@ -35,6 +35,12 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -58,13 +64,16 @@ fun AppleSlimSlider(
     onValueChangeFinished: () -> Unit = {},
     modifier: Modifier = Modifier,
     activeTrackColor: Color = LiquidGlassTheme.colors.accent,
-    trackHeightRest: Dp = 4.2.dp,
-    trackHeightActive: Dp = 6.2.dp,
+    trackHeightRest: Dp = 4.dp,
+    trackHeightActive: Dp = 6.dp,
     thumbWidth: Dp = 24.dp,
     thumbHeight: Dp = 16.dp,
     scrollSafe: Boolean = false,
+    contentDescription: String? = null,
+    valueDescription: ((Float) -> String)? = null,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val clamped = value.coerceIn(0f, 1f)
@@ -90,7 +99,20 @@ fun AppleSlimSlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(spacing.minTouchTarget)
+            .semantics(mergeDescendants = true) {
+                if (contentDescription != null) {
+                    this.contentDescription = contentDescription
+                }
+                stateDescription = valueDescription?.invoke(clamped) ?: "${(clamped * 100f).roundToInt()}%"
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+                setProgress { target ->
+                    val next = target.coerceIn(0f, 1f)
+                    latestOnChange(next)
+                    latestOnFinished()
+                    true
+                }
+            }
             .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(scrollSafe, thumbWidthPx) {
                 val touchSlop = viewConfiguration.touchSlop

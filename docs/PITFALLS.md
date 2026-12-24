@@ -194,3 +194,17 @@
      }
      LiquidGlassSurface(backdrop = activeBackdrop) { /* 底部悬浮栏 */ }
      ```
+
+---
+
+## 10. 自定义手势控件 TalkBack 失明、离屏层重复朗读、`BoxWithConstraints` 禁套 `IntrinsicSize` 与 Clear 玻璃亮底压暗
+
+- **来源案例**：`ALG-Library v1.2.0` 全量设计规范与 Apple HIG 2026 无障碍审查。
+- **典型问题**：
+  1. 用 `pointerInput` 自建的滑块、分段器、水滴导航栏在开启 TalkBack 后无法聚焦操作；且导航栏用于透镜折射采样的离屏层（`alpha = 0.001f`）仍保留在无障碍树中，会导致屏幕阅读器重复朗读隐藏 Tab。
+  2. 为防止大字体裁切，若误在 `BoxWithConstraints` 外层加 `Modifier.height(IntrinsicSize.Min)`，因为 `BoxWithConstraints` 是 `SubcomposeLayout`，运行时会直接抛异常崩溃。
+  3. 使用高透 `crystalClear = true`（对应 Apple HIG 2026 Clear Liquid Glass）覆盖在明亮图片/界面上方时，前景白字/图标对比度骤降。
+- **正确做法**：
+  1. `pointerInput` 控件必须显式补齐 `semantics`（滑块用 `progressBarRangeInfo` + `setProgress`，导航/分段器用 `selectableGroup` + `Role.Tab` + `selected` + `onClick` 动作），且离屏采样层统一挂 `Modifier.clearAndSetSemantics {}`。
+  2. 避免在 `BoxWithConstraints` 外套 `IntrinsicSize`；自适应高度改为基于 `LocalDensity.current.fontScale` 动态计算 `maxOf(baseHeight, ...)`。
+  3. 仅在富视觉媒体背景上开启 `crystalClear = true`，亮底场景传入 `clearDimmingAlpha = 0.35f` 叠加暗色压暗层；文字密集弹窗/导航一律使用默认 Regular 玻璃；普通内容层使用 `AppleSectionCard`。

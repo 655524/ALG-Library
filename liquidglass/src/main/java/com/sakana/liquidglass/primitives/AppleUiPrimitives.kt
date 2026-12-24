@@ -25,10 +25,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +64,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sakana.liquidglass.motion.rememberApplePressScaleState
 import com.sakana.liquidglass.shape.SquircleShape
 import com.sakana.liquidglass.theme.LiquidGlassTheme
@@ -71,13 +75,20 @@ import com.sakana.liquidglass.theme.LiquidGlassTheme
 @Composable
 fun AppleSectionCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.xl,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
-    val cardBg = if (colors.isDark) Color(0xFF141518) else Color(0xFFFFFFFF)
-    val cardBorder = if (colors.isDark) Color.White.copy(alpha = 0.068f) else Color.Black.copy(alpha = 0.055f)
+    val a11y = LiquidGlassTheme.accessibility
+    val cardBg = colors.cardSurface
+    val cardBorder = if (a11y.highContrast) {
+        if (colors.isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.22f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.068f)
+    } else {
+        Color.Black.copy(alpha = 0.055f)
+    }
     val shape = remember(cornerRadius) { SquircleShape(cornerRadius) }
 
     val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
@@ -98,12 +109,13 @@ fun AppleSectionCard(
             )
             .clip(shape)
             .background(cardBg)
-            .border(0.75.dp, cardBorder, shape)
+            .border(if (a11y.highContrast) 1.dp else 0.75.dp, cardBorder, shape)
             .then(
                 if (onClick != null && interactionSource != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,
+                        role = Role.Button,
                         onClick = onClick,
                     )
                 } else {
@@ -120,13 +132,26 @@ fun AppleSectionCard(
 @Composable
 fun AppleGlassRow(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 13.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.md,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
-    val glassChipBg = if (colors.isDark) Color.White.copy(alpha = 0.095f) else Color.White.copy(alpha = 0.62f)
-    val glassChipBorder = if (colors.isDark) Color.White.copy(alpha = 0.085f) else Color.Black.copy(alpha = 0.06f)
+    val a11y = LiquidGlassTheme.accessibility
+    val glassChipBg = if (a11y.reduceTransparency) {
+        colors.elevatedSurface
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.095f)
+    } else {
+        Color.White.copy(alpha = 0.62f)
+    }
+    val glassChipBorder = if (a11y.highContrast) {
+        if (colors.isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.24f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.085f)
+    } else {
+        Color.Black.copy(alpha = 0.06f)
+    }
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
     val scaleState = interactionSource?.let { rememberApplePressScaleState(it, pressedScale = 0.97f) }
@@ -146,12 +171,13 @@ fun AppleGlassRow(
             )
             .clip(shape)
             .background(glassChipBg)
-            .border(0.7.dp, glassChipBorder, shape)
+            .border(if (a11y.highContrast) 1.dp else 0.7.dp, glassChipBorder, shape)
             .then(
                 if (onClick != null && interactionSource != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,
+                        role = Role.Button,
                         onClick = onClick,
                     )
                 } else {
@@ -163,7 +189,7 @@ fun AppleGlassRow(
 }
 
 /**
- * Apple-style tactile solid CTA pill button with spring press scale.
+ * Apple-style tactile solid CTA pill button with spring press scale and >= 48dp touch height.
  */
 @Composable
 fun ApplePrimaryButton(
@@ -171,18 +197,21 @@ fun ApplePrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = LiquidGlassTheme.colors.accent,
-    contentColor: Color = Color.White,
+    contentColor: Color = LiquidGlassTheme.colors.onAccent,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    cornerRadius: Dp = 14.dp,
-    verticalPadding: Dp = 13.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.lg,
+    verticalPadding: Dp = LiquidGlassTheme.spacing.space150,
 ) {
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
     val interactionSource = remember { MutableInteractionSource() }
     val scale by rememberApplePressScaleState(interactionSource, pressedScale = 0.965f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
     Row(
         modifier = modifier
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -194,21 +223,21 @@ fun ApplePrimaryButton(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = verticalPadding),
+            .padding(horizontal = spacing.space200, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = contentColor, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, null, tint = contentColor, modifier = Modifier.size(spacing.iconSm))
+            Spacer(Modifier.width(spacing.space100))
         }
         Text(
             text = text,
+            style = typography.subheadEmphasized,
             color = contentColor,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -216,7 +245,7 @@ fun ApplePrimaryButton(
 }
 
 /**
- * Apple-style translucent glass secondary button.
+ * Apple-style translucent glass secondary button with >= 48dp touch height.
  */
 @Composable
 fun AppleSecondaryButton(
@@ -225,43 +254,59 @@ fun AppleSecondaryButton(
     modifier: Modifier = Modifier,
     textColor: Color = LiquidGlassTheme.colors.labelPrimary,
     icon: ImageVector? = null,
-    cornerRadius: Dp = 14.dp,
-    verticalPadding: Dp = 13.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.lg,
+    verticalPadding: Dp = LiquidGlassTheme.spacing.space150,
 ) {
     val colors = LiquidGlassTheme.colors
-    val bg = if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.055f)
-    val border = if (colors.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.065f)
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
+    val a11y = LiquidGlassTheme.accessibility
+    val bg = if (a11y.reduceTransparency) {
+        colors.elevatedSurface
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        Color.Black.copy(alpha = 0.055f)
+    }
+    val border = if (a11y.highContrast) {
+        if (colors.isDark) Color.White.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.28f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.09f)
+    } else {
+        Color.Black.copy(alpha = 0.065f)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val scale by rememberApplePressScaleState(interactionSource, pressedScale = 0.965f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
     Row(
         modifier = modifier
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(shape)
             .background(bg)
-            .border(0.7.dp, border, shape)
+            .border(if (a11y.highContrast) 1.dp else 0.7.dp, border, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = verticalPadding),
+            .padding(horizontal = spacing.space200, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = textColor, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, null, tint = textColor, modifier = Modifier.size(spacing.iconSm))
+            Spacer(Modifier.width(spacing.space100))
         }
         Text(
             text = text,
+            style = typography.subhead.copy(fontWeight = FontWeight.Medium),
             color = textColor,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -269,7 +314,7 @@ fun AppleSecondaryButton(
 }
 
 /**
- * Sleek Apple-style translucent text field built on `BasicTextField`.
+ * Sleek Apple-style translucent text field built on `BasicTextField` with >= 48dp touch height.
  */
 @Composable
 fun AppleGlassTextField(
@@ -287,36 +332,51 @@ fun AppleGlassTextField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LiquidGlassTheme.colors
-    val bg = if (colors.isDark) Color.White.copy(alpha = 0.085f) else Color.Black.copy(alpha = 0.048f)
-    val border = if (colors.isDark) Color.White.copy(alpha = 0.095f) else Color.Black.copy(alpha = 0.08f)
-    val shape = RoundedCornerShape(13.dp)
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
+    val a11y = LiquidGlassTheme.accessibility
+    val bg = if (a11y.reduceTransparency) {
+        colors.elevatedSurface
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.085f)
+    } else {
+        Color.Black.copy(alpha = 0.048f)
+    }
+    val border = if (a11y.highContrast) {
+        if (colors.isDark) Color.White.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.30f)
+    } else if (colors.isDark) {
+        Color.White.copy(alpha = 0.095f)
+    } else {
+        Color.Black.copy(alpha = 0.08f)
+    }
+    val shape = RoundedCornerShape(LiquidGlassTheme.radii.md)
+    val baseTextStyle = if (monospace) typography.monoBody else typography.subhead
 
     Column(modifier = modifier) {
         if (!label.isNullOrBlank()) {
             Text(
                 text = label,
+                style = typography.caption1Emphasized,
                 color = colors.labelSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 2.dp, bottom = 5.dp),
+                modifier = Modifier.padding(start = spacing.space050, bottom = spacing.space050),
             )
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = spacing.minTouchTarget)
                 .clip(shape)
                 .background(bg)
-                .border(0.7.dp, border, shape)
-                .padding(horizontal = 12.dp, vertical = if (singleLine) 11.dp else 10.dp),
+                .border(if (a11y.highContrast) 1.dp else 0.7.dp, border, shape)
+                .padding(horizontal = spacing.space150, vertical = spacing.space150),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
+                        style = baseTextStyle,
                         color = colors.labelTertiary,
-                        fontSize = if (monospace) 12.5.sp else 14.sp,
-                        fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
                         maxLines = if (singleLine) 1 else 3,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -329,18 +389,13 @@ fun AppleGlassTextField(
                     maxLines = maxLines,
                     keyboardOptions = keyboardOptions,
                     visualTransformation = visualTransformation,
-                    textStyle = TextStyle(
-                        color = colors.labelPrimary,
-                        fontSize = if (monospace) 12.5.sp else 14.sp,
-                        fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-                        lineHeight = if (monospace) 18.sp else 20.sp,
-                    ),
+                    textStyle = baseTextStyle.copy(color = colors.labelPrimary),
                     cursorBrush = SolidColor(colors.accent),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (trailing != null) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(spacing.space100))
                 trailing()
             }
         }
@@ -361,6 +416,8 @@ fun AppleActionNavRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
     AppleGlassRow(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -368,39 +425,47 @@ fun AppleActionNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 11.dp),
+                .heightIn(min = spacing.minTouchTarget)
+                .padding(horizontal = spacing.space200, vertical = spacing.space150),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(spacing.space150),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Icon(icon, null, tint = iconTint, modifier = Modifier.size(spacing.iconMd))
+            Column(
                 modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.space050),
             ) {
-                Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
-                Column {
-                    Text(title, color = colors.labelPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = colors.labelSecondary,
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                Text(
+                    text = title,
+                    style = typography.subheadEmphasized,
+                    color = colors.labelPrimary,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = typography.caption1,
+                        color = colors.labelSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!trailingText.isNullOrBlank()) {
-                    Text(trailingText, color = colors.labelSecondary, fontSize = 12.5.sp)
-                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = trailingText,
+                        style = typography.footnote,
+                        color = colors.labelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.width(spacing.space050))
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = colors.labelTertiary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(spacing.iconMd),
                 )
             }
         }
@@ -409,6 +474,7 @@ fun AppleActionNavRow(
 
 /**
  * Toggle switch row inside a translucent [AppleGlassRow].
+ * The entire row is toggleable for effortless touch & TalkBack accessibility.
  */
 @Composable
 fun AppleSwitchRow(
@@ -420,23 +486,50 @@ fun AppleSwitchRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = LiquidGlassTheme.colors
-    AppleGlassRow(modifier = modifier.fillMaxWidth()) {
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
+    val interactionSource = remember { MutableInteractionSource() }
+    AppleGlassRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 6.dp),
+                .heightIn(min = spacing.minTouchTarget)
+                .padding(horizontal = spacing.space200, vertical = spacing.space100),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(title, color = colors.labelPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = spacing.space150),
+                verticalArrangement = Arrangement.spacedBy(spacing.space050),
+            ) {
+                Text(
+                    text = title,
+                    style = typography.subheadEmphasized,
+                    color = colors.labelPrimary,
+                )
                 if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, color = colors.labelSecondary, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(
+                        text = subtitle,
+                        style = typography.caption1,
+                        color = colors.labelSecondary,
+                    )
                 }
             }
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = accentColor,
@@ -447,7 +540,7 @@ fun AppleSwitchRow(
 }
 
 /**
- * Tactile selectable capsule chip pill.
+ * Tactile selectable capsule chip pill with >= 48dp touch height.
  */
 @Composable
 fun AppleSelectablePill(
@@ -455,33 +548,52 @@ fun AppleSelectablePill(
     selected: Boolean,
     onClick: () -> Unit,
     accentColor: Color = LiquidGlassTheme.colors.accent,
+    selectedContentColor: Color = if (accentColor == LiquidGlassTheme.colors.accent) {
+        LiquidGlassTheme.colors.onAccent
+    } else {
+        Color.White
+    },
     modifier: Modifier = Modifier,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
     val interactionSource = remember { MutableInteractionSource() }
     val scale by rememberApplePressScaleState(interactionSource, pressedScale = 0.94f)
     val bg = if (selected) accentColor else if (colors.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.055f)
-    val fg = if (selected) Color.White else colors.labelPrimary
+    val fg = if (selected) selectedContentColor else colors.labelPrimary
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(bg)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = fg,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(bg)
+                .padding(horizontal = spacing.space150, vertical = spacing.space100),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = if (selected) typography.footnoteEmphasized else typography.footnote.copy(fontWeight = FontWeight.Medium),
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -494,7 +606,7 @@ fun AnimatedCounterText(
     modifier: Modifier = Modifier,
     prefix: String = "",
     suffix: String = "",
-    style: TextStyle = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold),
+    style: TextStyle = LiquidGlassTheme.typography.title1Emphasized,
     color: Color = LiquidGlassTheme.colors.labelPrimary,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {

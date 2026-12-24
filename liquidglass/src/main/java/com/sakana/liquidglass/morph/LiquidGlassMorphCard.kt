@@ -62,6 +62,8 @@ fun LiquidGlassMorphCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
+    val a11y = LiquidGlassTheme.accessibility
+    val effectiveBackdrop = if (a11y.reduceTransparency) null else backdrop
     val isLightOrb = !colors.isDark && shape == CircleShape
     val surfaceTint = remember(colors.isDark, darkSurfaceAlpha, lightSurfaceAlpha, isLightOrb) {
         when {
@@ -89,8 +91,11 @@ fun LiquidGlassMorphCard(
             )
         }
     }
-    val rimBrush = remember(colors.isDark, isLightOrb) {
-        if (colors.isDark) {
+    val rimBrush = remember(colors.isDark, isLightOrb, a11y.highContrast) {
+        if (a11y.highContrast) {
+            val hcStroke = if (colors.isDark) Color.White.copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.42f)
+            Brush.verticalGradient(listOf(hcStroke, hcStroke))
+        } else if (colors.isDark) {
             Brush.linearGradient(
                 listOf(
                     Color.White.copy(alpha = 0.16f),
@@ -118,10 +123,10 @@ fun LiquidGlassMorphCard(
         }
     }
 
-    val glassModifier = if (backdrop != null) {
+    val glassModifier = if (effectiveBackdrop != null) {
         Modifier
             .drawBackdrop(
-                backdrop = backdrop,
+                backdrop = effectiveBackdrop,
                 shape = { shape },
                 effects = {
                     vibrancy()
@@ -193,6 +198,7 @@ fun LiquidGlassMorphCard(
             .clip(shape)
             .border(
                 width = when {
+                    a11y.highContrast -> 1.2.dp
                     isLightOrb -> 0.85.dp
                     !colors.isDark -> 0.85.dp
                     else -> 0.55.dp
@@ -206,14 +212,17 @@ fun LiquidGlassMorphCard(
             .clip(shape)
             .background(
                 when {
+                    a11y.reduceTransparency && colors.isDark -> Color(0xF51C1C20)
+                    a11y.reduceTransparency -> Color(0xF5F5F5F7)
                     colors.isDark -> Color(0xE818181C)
                     isLightOrb -> Color(0xDCFDFDFF)
                     else -> Color(0xF0F8F8FC)
                 }
             )
-            .background(topCausticSheen)
+            .then(if (!a11y.reduceTransparency) Modifier.background(topCausticSheen) else Modifier)
             .border(
                 width = when {
+                    a11y.highContrast -> 1.2.dp
                     isLightOrb -> 0.85.dp
                     !colors.isDark -> 0.85.dp
                     else -> 0.55.dp
@@ -255,6 +264,8 @@ fun LiquidGlassDynamicMorphCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
+    val a11y = LiquidGlassTheme.accessibility
+    val effectiveBackdrop = if (a11y.reduceTransparency) null else backdrop
     val isDark = colors.isDark
     val density = LocalDensity.current
     val surfaceBaseColor = remember(isDark, isLightOrb) {
@@ -297,8 +308,11 @@ fun LiquidGlassDynamicMorphCard(
             end = Offset.Infinite,
         )
     }
-    val rimBrush = remember(isDark, isLightOrb) {
-        if (isDark) {
+    val rimBrush = remember(isDark, isLightOrb, a11y.highContrast) {
+        if (a11y.highContrast) {
+            val hcStroke = if (isDark) Color.White.copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.42f)
+            Brush.verticalGradient(listOf(hcStroke, hcStroke))
+        } else if (isDark) {
             Brush.linearGradient(
                 0.00f to Color.White.copy(alpha = 0.28f),
                 0.30f to Color.White.copy(alpha = 0.08f),
@@ -325,14 +339,18 @@ fun LiquidGlassDynamicMorphCard(
             )
         }
     }
-    val borderWidthDp = if (isLightOrb || !isDark) 0.85.dp else 0.55.dp
+    val borderWidthDp = when {
+        a11y.highContrast -> 1.2.dp
+        isLightOrb || !isDark -> 0.85.dp
+        else -> 0.55.dp
+    }
     val rimStrokePx = with(density) { borderWidthDp.toPx() }
     val rimStroke = remember(rimStrokePx) { Stroke(width = rimStrokePx) }
     val activeBlurDp = if (isActivelyMorphing) minOf(blurRadius, 7.5.dp) else blurRadius
 
-    val glassModifier = if (backdrop != null) {
+    val glassModifier = if (effectiveBackdrop != null) {
         Modifier.drawBackdrop(
-            backdrop = backdrop,
+            backdrop = effectiveBackdrop,
             shape = { shapeProvider() },
             effects = {
                 vibrancy()
@@ -437,6 +455,8 @@ fun LiquidGlassDynamicMorphCard(
         )
     } else {
         val fallbackBg = when {
+            a11y.reduceTransparency && isDark -> Color(0xF51C1C20)
+            a11y.reduceTransparency -> Color(0xF5F5F5F7)
             isDark -> Color(0xE818181C)
             isLightOrb -> Color(0xDCFDFDFF)
             else -> Color(0xF0F8F8FC)

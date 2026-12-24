@@ -8,9 +8,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -35,6 +40,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,6 +56,7 @@ import com.sakana.liquidglass.motion.morphWidthProgress
 import com.sakana.liquidglass.motion.rememberApplePressScale
 import com.sakana.liquidglass.shape.cachedRoundedCornerShape
 import com.sakana.liquidglass.theme.LiquidGlassTheme
+import com.sakana.liquidglass.theme.LocalStableStatusBarTop
 import kotlin.math.min
 
 /**
@@ -57,7 +68,7 @@ data class MorphOrbStageSpec(
     val height: Dp,
     val cornerRadius: Dp = 28.dp,
     val endPadding: Dp = 16.dp,
-    val bottomPadding: Dp = 14.dp,
+    val bottomPadding: Dp = 16.dp,
     /** Initial uniform scale when expanding into this stage from the orb or another stage. */
     val enterInitialScale: Float = 0.68f,
 )
@@ -68,7 +79,7 @@ data class MorphOrbStageSpec(
 @Composable
 fun AppleMenuOrbGlyph(
     color: Color = LiquidGlassTheme.colors.labelPrimary,
-    modifier: Modifier = Modifier.size(21.dp),
+    modifier: Modifier = Modifier.size(LiquidGlassTheme.spacing.iconMd),
 ) {
     Canvas(modifier = modifier) {
         val stroke = 2.0.dp.toPx()
@@ -110,17 +121,26 @@ fun LiquidGlassMultiStageMorphOrb(
     expandedStages: List<MorphOrbStageSpec>,
     onOrbClick: () -> Unit,
     modifier: Modifier = Modifier,
-    orbSize: Dp = 50.dp,
-    orbEndPadding: Dp = 20.dp,
-    orbBottomPadding: Dp = 14.dp,
+    orbSize: Dp = LiquidGlassTheme.spacing.minTouchTarget,
+    orbEndPadding: Dp = LiquidGlassTheme.spacing.space200,
+    orbBottomPadding: Dp = LiquidGlassTheme.spacing.space200,
+    orbContentDescription: String = "Menu",
     orbContent: @Composable BoxScope.() -> Unit = { AppleMenuOrbGlyph() },
     stageContent: @Composable BoxScope.(stageIndex: Int) -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val maxStage = expandedStages.size
     val targetStage = currentStage.coerceIn(0, maxStage)
+
+    val liveStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val safeTopInset = maxOf(liveStatusTop, LocalStableStatusBarTop.current)
+    val safeBottomInset = maxOf(
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+        WindowInsets.ime.asPaddingValues().calculateBottomPadding(),
+    )
 
     val buttonInteraction = remember { MutableInteractionSource() }
     val menuNoOpInteraction = remember { MutableInteractionSource() }
@@ -131,7 +151,12 @@ fun LiquidGlassMultiStageMorphOrb(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomEnd,
     ) {
-        val maxAvailW = (maxWidth - 24.dp).coerceAtLeast(orbSize)
+        val maxAvailW = (maxWidth - spacing.space300).coerceAtLeast(orbSize)
+        val maxAvailH = if (constraints.hasBoundedHeight) {
+            (maxHeight - safeTopInset - safeBottomInset - spacing.space300).coerceAtLeast(orbSize)
+        } else {
+            Dp.Infinity
+        }
 
         fun stageWidth(vs: Int): Float = if (vs <= 0) {
             orbSize.value
@@ -142,7 +167,8 @@ fun LiquidGlassMultiStageMorphOrb(
         fun stageHeight(vs: Int): Float = if (vs <= 0) {
             orbSize.value
         } else {
-            expandedStages[vs - 1].height.value
+            val h = expandedStages[vs - 1].height
+            (if (maxAvailH != Dp.Infinity) h.coerceAtMost(maxAvailH) else h).value
         }
 
         fun stageRadius(vs: Int): Float = if (vs <= 0) {
@@ -215,8 +241,8 @@ fun LiquidGlassMultiStageMorphOrb(
         val endR = stageRadius(toStage)
         val endPadVal = stageEndPad(toStage)
         val endBotVal = stageBottomPad(toStage)
-        val driftYPx = with(density) { 10.dp.toPx() }
-        val driftXPx = with(density) { 4.dp.toPx() }
+        val driftYPx = with(density) { spacing.space100.toPx() }
+        val driftXPx = with(density) { spacing.space050.toPx() }
 
         LiquidGlassDynamicMorphCard(
             backdrop = backdrop,
@@ -293,9 +319,18 @@ fun LiquidGlassMultiStageMorphOrb(
                         placeable.place(0, 0)
                     }
                 }
+                .semantics {
+                    if (targetStage == 0) {
+                        role = Role.Button
+                        contentDescription = orbContentDescription
+                    } else {
+                        isTraversalGroup = true
+                    }
+                }
                 .clickable(
                     interactionSource = if (targetStage == 0) buttonInteraction else menuNoOpInteraction,
                     indication = null,
+                    role = if (targetStage == 0) Role.Button else null,
                 ) {
                     if (targetStage == 0) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -335,7 +370,7 @@ fun LiquidGlassMultiStageMorphOrb(
                 val stageIdx = idx + 1
                 if (fromStage == stageIdx || toStage == stageIdx) {
                     val stageW = spec.width.coerceAtMost(maxAvailW)
-                    val stageH = spec.height
+                    val stageH = if (maxAvailH != Dp.Infinity) spec.height.coerceAtMost(maxAvailH) else spec.height
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

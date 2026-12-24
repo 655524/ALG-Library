@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +22,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,11 +58,19 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -111,9 +125,17 @@ fun LiquidGlassBottomNavBar(
     modifier: Modifier = Modifier,
     darkUnderlayOverlap: Float = 0f,
     activeTint: Color = LiquidGlassTheme.colors.accent,
+    maxWidth: Dp = LiquidGlassTheme.layout.navBarMaxWidth,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
+    val a11y = LiquidGlassTheme.accessibility
     val density = LocalDensity.current
+    // Cap tab label font scaling at 1.25x per Apple HIG guidance for persistent compact tab chrome
+    val cappedLabelDensity = remember(density.density, density.fontScale) {
+        Density(density = density.density, fontScale = density.fontScale.coerceAtMost(1.25f))
+    }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val latestOnSelect by rememberUpdatedState(onSelect)
@@ -204,12 +226,12 @@ fun LiquidGlassBottomNavBar(
         )
     }
 
-    val navHorizontalPad = if (items.size >= 4) 18.dp else 36.dp
+    val navHorizontalPad = if (items.size >= 4) spacing.space200 else spacing.space400
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = navHorizontalPad, vertical = 14.dp),
+            .padding(horizontal = navHorizontalPad, vertical = spacing.space150),
         contentAlignment = Alignment.Center,
     ) {
         val navBarDockBackdrop = rememberLayerBackdrop {
@@ -225,9 +247,75 @@ fun LiquidGlassBottomNavBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .widthIn(max = maxWidth)
+                .height(spacing.space800),
             contentAlignment = Alignment.Center,
         ) {
+            if (a11y.reduceTransparency) {
+                val solidDockBg = if (colors.isDark) Color(0xF51C1C20) else Color(0xF8F5F5F7)
+                val solidDockBorder = if (colors.isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.18f)
+                val solidActiveBg = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .shadow(elevation = 10.dp, shape = CircleShape)
+                        .clip(CircleShape)
+                        .background(solidDockBg)
+                        .border(if (a11y.highContrast) 1.2.dp else 0.85.dp, solidDockBorder, CircleShape),
+                )
+                CompositionLocalProvider(LocalDensity provides cappedLabelDensity) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(spacing.space050)
+                            .selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val isSelected = index == selectedIndex
+                            val tint = if (isSelected) activeTint else if (colors.isDark) colors.labelSecondary else colors.labelPrimary
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .then(if (isSelected) Modifier.background(solidActiveBg) else Modifier)
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                        onClick(label = item.label) {
+                                            if (index != latestSelected) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                latestOnSelect(index)
+                                            }
+                                            true
+                                        }
+                                    }
+                                    .padding(horizontal = spacing.space050),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(spacing.iconLg),
+                                )
+                                Spacer(modifier = Modifier.height(spacing.space025))
+                                Text(
+                                    text = item.label,
+                                    style = if (isSelected) typography.caption2Emphasized else typography.caption2,
+                                    color = tint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                return@Box
+            }
+
             // Layer 1: Base floating Liquid Glass dock platform
             Box(
                 modifier = Modifier
@@ -346,85 +434,106 @@ fun LiquidGlassBottomNavBar(
             )
 
             // Layer 2: Resting unselected tab icons & labels (visible outside the sliding glass oval)
+            // Also hosts TalkBack tab semantics while Layer 3 offscreen icons are hidden from accessibility.
             val restInkColor = if (colors.isDark) colors.labelSecondary else Color(0xFF141418)
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEach { item ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = restInkColor,
-                            modifier = Modifier.size(23.dp),
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = item.label,
-                            color = restInkColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            // Layer 3: Offscreen-only Accent active tab icons & labels
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.001f },
-            ) {
+            CompositionLocalProvider(LocalDensity provides cappedLabelDensity) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(4.dp)
-                        .layerBackdrop(navBarActiveIconsBackdrop),
+                        .padding(spacing.space050)
+                        .selectableGroup(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     items.forEachIndexed { index, item ->
-                        val isHovered = index == activePreviewIndex
-                        val itemScaleState = animateFloatAsState(
-                            targetValue = if (isHovered && isPressedOrDragging) 1.05f else 1.0f,
-                            animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
-                            label = "tab_item_scale",
-                        )
+                        val isSelected = index == selectedIndex
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .graphicsLayer {
-                                    val s = itemScaleState.value
-                                    scaleX = s
-                                    scaleY = s
-                                },
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    onClick(label = item.label) {
+                                        if (index != latestSelected) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            latestOnSelect(index)
+                                        }
+                                        true
+                                    }
+                                }
+                                .padding(horizontal = spacing.space050),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                imageVector = item.selectedIcon,
+                                imageVector = item.icon,
                                 contentDescription = null,
-                                tint = activeTint,
-                                modifier = Modifier.size(23.dp),
+                                tint = restInkColor,
+                                modifier = Modifier.size(spacing.iconLg),
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(spacing.space025))
                             Text(
                                 text = item.label,
-                                color = activeTint,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = typography.caption2.copy(fontWeight = FontWeight.Medium),
+                                color = restInkColor,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                    }
+                }
+            }
+
+            // Layer 3: Offscreen-only Accent active tab icons & labels (excluded from TalkBack tree)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clearAndSetSemantics {}
+                    .graphicsLayer { alpha = 0.001f },
+            ) {
+                CompositionLocalProvider(LocalDensity provides cappedLabelDensity) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(spacing.space050)
+                            .layerBackdrop(navBarActiveIconsBackdrop),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val isHovered = index == activePreviewIndex
+                            val itemScaleState = animateFloatAsState(
+                                targetValue = if (isHovered && isPressedOrDragging) 1.05f else 1.0f,
+                                animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
+                                label = "tab_item_scale",
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        val s = itemScaleState.value
+                                        scaleX = s
+                                        scaleY = s
+                                    }
+                                    .padding(horizontal = spacing.space050),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = item.selectedIcon,
+                                    contentDescription = null,
+                                    tint = activeTint,
+                                    modifier = Modifier.size(spacing.iconLg),
+                                )
+                                Spacer(modifier = Modifier.height(spacing.space025))
+                                Text(
+                                    text = item.label,
+                                    style = typography.caption2Emphasized,
+                                    color = activeTint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -434,7 +543,7 @@ fun LiquidGlassBottomNavBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp),
+                    .padding(spacing.space050),
             ) {
                 val count = items.size.coerceAtLeast(1)
                 val totalWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)

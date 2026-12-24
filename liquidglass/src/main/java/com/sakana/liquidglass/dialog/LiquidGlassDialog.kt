@@ -1,5 +1,6 @@
 package com.sakana.liquidglass.dialog
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
@@ -74,21 +82,24 @@ fun LiquidGlassDialog(
     backdrop: Backdrop?,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    maxWidth: Dp = 392.dp,
+    maxWidth: Dp = LiquidGlassTheme.layout.dialogMaxWidth,
     maxHeight: Dp? = null,
     fixedHeight: Boolean = false,
     minFixedHeight: Dp = 320.dp,
-    cornerRadius: Dp = 30.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.xxl,
     blurRadius: Dp = 18.dp,
     refractionHeight: Dp = 14.dp,
     refractionAmount: Dp = 22.dp,
     dismissOnOutsideTap: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     scrimAlpha: Float? = null,
     contentVeilColor: Color? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    contentPadding: PaddingValues = PaddingValues(LiquidGlassTheme.spacing.space300),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val outerMargin = LiquidGlassTheme.layout.margin
     val resolvedScrimAlpha = scrimAlpha ?: if (colors.isDark) 0.58f else 0.34f
     val resolvedVeil = contentVeilColor ?: if (colors.isDark) Color(0xD916171C) else Color(0xEBFAFBFD)
     val dialogShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -100,6 +111,10 @@ fun LiquidGlassDialog(
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val imeBottomInset = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val safeBottomInset = maxOf(navBottomInset, imeBottomInset)
+
+    BackHandler(enabled = visible && dismissOnBackPress) {
+        onDismissRequest()
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -119,15 +134,16 @@ fun LiquidGlassDialog(
                     indication = null,
                     onClick = { if (dismissOnOutsideTap) onDismissRequest() },
                 )
+                .clearAndSetSemantics {}
                 .padding(
-                    top = safeTopInset + 18.dp,
-                    bottom = safeBottomInset + 18.dp,
-                    start = 18.dp,
-                    end = 18.dp,
+                    top = safeTopInset + spacing.space200,
+                    bottom = safeBottomInset + spacing.space200,
+                    start = outerMargin,
+                    end = outerMargin,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            val availableHeight = (this.maxHeight - 12.dp).coerceAtLeast(180.dp)
+            val availableHeight = (this.maxHeight - spacing.space150).coerceAtLeast(180.dp)
             val targetCap = maxHeightCap(availableHeight, maxHeightParam = requestedMaxHeight)
             val heightModifier = if (fixedHeight) {
                 val clampedFixed = targetCap.coerceAtLeast(minOf(minFixedHeight, availableHeight))
@@ -161,6 +177,7 @@ fun LiquidGlassDialog(
                     .fillMaxWidth()
                     .widthIn(max = maxWidth)
                     .then(heightModifier)
+                    .semantics { isTraversalGroup = true }
                     .clickable(
                         interactionSource = cardInteraction,
                         indication = null,
@@ -200,14 +217,19 @@ fun LiquidGlassPagerIndicator(
     activeColor: Color = LiquidGlassTheme.colors.accent,
     inactiveColor: Color = LiquidGlassTheme.colors.labelTertiary.copy(alpha = 0.35f),
     activeColorProvider: ((pageIndex: Int) -> Color)? = null,
-    activeWidth: Dp = 22.dp,
-    dotSize: Dp = 7.dp,
-    dotSpacing: Dp = 7.dp,
+    activeWidth: Dp = LiquidGlassTheme.spacing.space300,
+    dotSize: Dp = LiquidGlassTheme.spacing.space100,
+    dotSpacing: Dp = LiquidGlassTheme.spacing.space100,
 ) {
     val safeCount = pageCount.coerceAtLeast(1)
+    val spacing = LiquidGlassTheme.spacing
+    val isInteractive = onPageSelected != null
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(dotSpacing, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (isInteractive) spacing.space0 else dotSpacing,
+            Alignment.CenterHorizontally,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(safeCount) { index ->
@@ -225,20 +247,39 @@ fun LiquidGlassPagerIndicator(
             } else {
                 inactiveColor
             }
-            Box(
-                modifier = Modifier
-                    .height(dotSize)
-                    .width(dotWidth)
-                    .clip(CircleShape)
-                    .background(resolvedColor)
-                    .then(
-                        if (onPageSelected != null) {
-                            Modifier.clickable { onPageSelected(index) }
-                        } else {
-                            Modifier
-                        }
-                    ),
-            )
+            if (onPageSelected != null) {
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 28.dp, minHeight = spacing.minTouchTarget)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onPageSelected(index) },
+                        )
+                        .semantics {
+                            this.selected = selected
+                            contentDescription = "${index + 1} / $safeCount"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(dotSize)
+                            .width(dotWidth)
+                            .clip(CircleShape)
+                            .background(resolvedColor),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .height(dotSize)
+                        .width(dotWidth)
+                        .clip(CircleShape)
+                        .background(resolvedColor),
+                )
+            }
         }
     }
 }
@@ -257,12 +298,13 @@ fun LiquidGlassPagerDialog(
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
     resetToInitialPageOnShow: Boolean = true,
-    maxWidth: Dp = 392.dp,
+    maxWidth: Dp = LiquidGlassTheme.layout.dialogMaxWidth,
     preferredHeight: Dp = 588.dp,
-    cornerRadius: Dp = 30.dp,
+    cornerRadius: Dp = LiquidGlassTheme.radii.xxl,
     dismissOnOutsideTap: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     pageVerticalScroll: Boolean = true,
-    pageContentSpacing: Dp = 12.dp,
+    pageContentSpacing: Dp = LiquidGlassTheme.spacing.space150,
     showFooterDivider: Boolean = true,
     indicatorActiveColorProvider: ((pageIndex: Int) -> Color)? = null,
     header: (@Composable (currentPage: Int, pageCount: Int, onDismiss: () -> Unit) -> Unit)? = null,
@@ -272,6 +314,7 @@ fun LiquidGlassPagerDialog(
     val safePageCount = pageCount.coerceAtLeast(1)
     val safeInitialPage = initialPage.coerceIn(0, safePageCount - 1)
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
         initialPage = safeInitialPage,
@@ -300,11 +343,12 @@ fun LiquidGlassPagerDialog(
         fixedHeight = true,
         cornerRadius = cornerRadius,
         dismissOnOutsideTap = dismissOnOutsideTap,
+        dismissOnBackPress = dismissOnBackPress,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (header != null) {
                 header(pagerState.currentPage, safePageCount, onDismissRequest)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(spacing.space150))
             }
 
             HorizontalPager(
@@ -322,7 +366,7 @@ fun LiquidGlassPagerDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(scrollModifier)
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = spacing.space050),
                     verticalArrangement = Arrangement.spacedBy(pageContentSpacing),
                 ) {
                     pageContent(page)
@@ -330,10 +374,10 @@ fun LiquidGlassPagerDialog(
             }
 
             if (safePageCount > 1 || footer != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(spacing.space150))
                 if (showFooterDivider) {
                     HorizontalDivider(color = glassDivider, thickness = 0.6.dp)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(spacing.space150))
                 }
             }
 
@@ -349,7 +393,7 @@ fun LiquidGlassPagerDialog(
 
             if (footer != null) {
                 if (safePageCount > 1) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(spacing.space100))
                 }
                 footer(pagerState.currentPage, safePageCount, goToPage, onDismissRequest)
             }

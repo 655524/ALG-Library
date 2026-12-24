@@ -25,10 +25,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.sakana.liquidglass.motion.rememberApplePressScaleState
 import com.sakana.liquidglass.shape.SquircleShape
@@ -44,31 +43,31 @@ fun LiquidGlassBadge(
     count: Int = 0,
     showDot: Boolean = false,
     containerColor: Color = LiquidGlassTheme.colors.secondaryAccent,
-    contentColor: Color = Color.White,
+    contentColor: Color = LiquidGlassTheme.colors.onSecondaryAccent,
     ringColor: Color = LiquidGlassTheme.colors.background,
-    dotSize: Dp = 10.dp,
+    dotSize: Dp = LiquidGlassTheme.spacing.space100,
     maxCount: Int = 99,
 ) {
     val showCounter = count > 0
     if (!showCounter && !showDot) return
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
 
     if (showCounter) {
         val label = if (count > maxCount) "$maxCount+" else count.toString()
         Box(
             modifier = modifier
-                .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
                 .clip(CircleShape)
                 .background(containerColor)
                 .border(1.5.dp, ringColor, CircleShape)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+                .padding(horizontal = spacing.space050, vertical = spacing.space025),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
+                style = typography.caption2Emphasized,
                 color = contentColor,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
         }
@@ -108,17 +107,20 @@ fun LiquidGlassIconBadge(
     containerBrush: Brush? = null,
     containerTintAlpha: Float = 0.14f,
     crystalClear: Boolean = false,
+    clearDimmingAlpha: Float = 0f,
     useSquircleWhenStatic: Boolean = true,
     elevation: Dp = 8.dp,
     showBadgeDot: Boolean = false,
     badgeCount: Int = 0,
     badgeColor: Color = LiquidGlassTheme.colors.secondaryAccent,
-    badgeContentColor: Color = Color.White,
+    badgeContentColor: Color = LiquidGlassTheme.colors.onSecondaryAccent,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LiquidGlassTheme.colors
+    val a11y = LiquidGlassTheme.accessibility
+    val spacing = LiquidGlassTheme.spacing
     val hasBadge = badgeCount > 0 || showBadgeDot
-    val useLiveGlass = backdrop != null && containerBrush == null
+    val useLiveGlass = backdrop != null && containerBrush == null && !a11y.reduceTransparency
     val resolvedIconTint = iconTint ?: if (containerBrush != null) Color.White else tint
 
     Box(
@@ -135,6 +137,7 @@ fun LiquidGlassIconBadge(
                 refractionAmount = if (crystalClear) 24.dp else 18.dp,
                 chromaticAberration = true,
                 crystalClear = crystalClear,
+                clearDimmingAlpha = clearDimmingAlpha,
                 elevation = elevation,
                 onClick = onClick,
                 modifier = Modifier.fillMaxSize(),
@@ -241,6 +244,7 @@ fun LiquidGlassIconBadge(
                             Modifier.clickable(
                                 interactionSource = interactionSource,
                                 indication = null,
+                                role = Role.Button,
                                 onClick = onClick,
                             )
                         } else {
@@ -266,7 +270,7 @@ fun LiquidGlassIconBadge(
                 contentColor = badgeContentColor,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 3.dp, y = (-3).dp),
+                    .offset(x = spacing.space025, y = -spacing.space025),
             )
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -43,11 +44,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -64,42 +67,57 @@ import com.sakana.liquidglass.theme.LocalStableStatusBarTop
 
 /**
  * Core Liquid Glass container powered by Kyant0/AndroidLiquidGlass (`Backdrop`):
+ * - **Material Layering (Apple HIG 2026)**: Reserve Liquid Glass for floating functional layers
+ *   (navigation bars, toolbars, popovers, alerts, toasts). Keep content layers on standard solid
+ *   cards such as `AppleSectionCard`.
+ * - **Regular vs Clear**: Default mode (`crystalClear = false`) corresponds to HIG **Regular**
+ *   glass with blur & luminance lift for legible text. Set `crystalClear = true` (**Clear**)
+ *   only over visually rich media backgrounds; when underlying content is bright, pass
+ *   `clearDimmingAlpha = 0.35f` to preserve foreground contrast.
+ * - **Accessibility**: Respects `LiquidGlassTheme.accessibility.reduceTransparency` (falls back
+ *   to an opaque surface) and `highContrast` (stronger rim strokes & tint opacity).
  * - With a live [backdrop]: renders true AGSL RuntimeShader SDF lens refraction (safely guarded
  *   for [CornerBasedShape]), chromatic dispersion, vibrancy, color luminance lift, Gaussian blur,
  *   directional AGSL specular rim [Highlight], sculpted concave [InnerShadow] meniscus,
  *   and touch-illuminated internal glass glow on clickable surfaces.
- * - Fallback when [backdrop] is `null`: multi-layered specular translucent surface.
+ * - Fallback when [backdrop] is `null` or `reduceTransparency = true`: multi-layered specular
+ *   translucent or high-opacity surface.
  */
 @Composable
 fun LiquidGlassSurface(
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(LiquidGlassTheme.radii.xl),
     blurRadius: Dp = 6.dp,
     refractionHeight: Dp = 14.dp,
     refractionAmount: Dp = 24.dp,
     chromaticAberration: Boolean = true,
     strongTint: Boolean = false,
     crystalClear: Boolean = false,
+    clearDimmingAlpha: Float = 0f,
     enableOuterShadow: Boolean = !crystalClear,
     highlightAngle: Float = 45f,
     elevation: Dp = 14.dp,
+    interactionSource: MutableInteractionSource? = null,
+    clickRole: Role? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LiquidGlassTheme.colors
-    val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
-    val isPressed = if (interactionSource != null) {
-        interactionSource.collectIsPressedAsState().value
+    val a11y = LiquidGlassTheme.accessibility
+    val effectiveBackdrop = if (a11y.reduceTransparency) null else backdrop
+    val resolvedInteractionSource = interactionSource ?: if (onClick != null) remember { MutableInteractionSource() } else null
+    val isPressed = if (resolvedInteractionSource != null) {
+        resolvedInteractionSource.collectIsPressedAsState().value
     } else {
         false
     }
-    val pressScaleState = if (interactionSource != null) {
-        rememberApplePressScaleState(interactionSource, pressedScale = 0.945f)
+    val pressScaleState = if (resolvedInteractionSource != null) {
+        rememberApplePressScaleState(resolvedInteractionSource, pressedScale = 0.945f)
     } else {
         null
     }
-    val pressGlowState = if (interactionSource != null) {
+    val pressGlowState = if (resolvedInteractionSource != null) {
         animateFloatAsState(
             targetValue = if (isPressed) 1f else 0f,
             animationSpec = if (isPressed) {
@@ -121,17 +139,19 @@ fun LiquidGlassSurface(
     } else {
         Modifier
     }
-    val clickModifier = if (onClick != null && interactionSource != null) {
+    val clickModifier = if (onClick != null && resolvedInteractionSource != null) {
         Modifier.clickable(
-            interactionSource = interactionSource,
+            interactionSource = resolvedInteractionSource,
             indication = null,
+            role = clickRole ?: Role.Button,
             onClick = onClick,
         )
     } else {
         Modifier
     }
+    val clampedClearDimming = if (crystalClear) clearDimmingAlpha.coerceIn(0f, 0.85f) else 0f
 
-    if (backdrop != null) {
+    if (effectiveBackdrop != null) {
         val isLightCrystal = !colors.isDark && crystalClear
         val surfaceTint = remember(colors.isDark, strongTint, crystalClear) {
             if (crystalClear) {
@@ -171,8 +191,11 @@ fun LiquidGlassSurface(
                 )
             }
         }
-        val crispBorder = remember(colors.isDark, crystalClear, strongTint) {
-            if (colors.isDark) {
+        val crispBorder = remember(colors.isDark, crystalClear, strongTint, a11y.highContrast) {
+            if (a11y.highContrast) {
+                val hcStroke = if (colors.isDark) Color.White.copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.42f)
+                Brush.verticalGradient(listOf(hcStroke, hcStroke))
+            } else if (colors.isDark) {
                 Brush.linearGradient(
                     listOf(
                         Color.White.copy(alpha = if (crystalClear) 0.17f else 0.14f),
@@ -201,7 +224,7 @@ fun LiquidGlassSurface(
         }
 
         val backdropModifier = Modifier.drawBackdrop(
-            backdrop = backdrop,
+            backdrop = effectiveBackdrop,
             shape = { shape },
             effects = {
                 vibrancy()
@@ -293,6 +316,9 @@ fun LiquidGlassSurface(
                 }
             },
             onDrawSurface = {
+                if (clampedClearDimming > 0.001f) {
+                    drawRect(Color.Black.copy(alpha = clampedClearDimming))
+                }
                 drawRect(surfaceTint)
                 drawRect(topCausticSheen)
                 val glow = pressGlowState?.value ?: 0f
@@ -309,6 +335,7 @@ fun LiquidGlassSurface(
                 .clip(shape)
                 .border(
                     width = when {
+                        a11y.highContrast -> 1.2.dp
                         isLightCrystal -> 0.85.dp
                         !colors.isDark -> 0.8.dp
                         else -> 0.6.dp
@@ -320,10 +347,18 @@ fun LiquidGlassSurface(
             content = content,
         )
     } else {
-        val tintColor = if (strongTint) colors.glassTintStrong else colors.glassTint
+        val tintColor = when {
+            a11y.reduceTransparency && colors.isDark -> Color(0xF21C1C20)
+            a11y.reduceTransparency -> Color(0xF5F5F7FF)
+            strongTint -> colors.glassTintStrong
+            else -> colors.glassTint
+        }
         val isLightFallbackCircle = !colors.isDark && shape == CircleShape
-        val borderBrush = remember(colors.isDark, isLightFallbackCircle) {
-            if (colors.isDark) {
+        val borderBrush = remember(colors.isDark, isLightFallbackCircle, a11y.highContrast) {
+            if (a11y.highContrast) {
+                val hcStroke = if (colors.isDark) Color.White.copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.42f)
+                Brush.verticalGradient(listOf(hcStroke, hcStroke))
+            } else if (colors.isDark) {
                 Brush.linearGradient(
                     colors = listOf(
                         Color.White.copy(alpha = 0.16f),
@@ -396,7 +431,9 @@ fun LiquidGlassSurface(
                 )
                 .clip(shape)
                 .background(tintColor)
-                .background(innerSheen)
+                .then(
+                    if (!a11y.reduceTransparency) Modifier.background(innerSheen) else Modifier
+                )
                 .then(
                     if (pressGlowState != null) {
                         Modifier.drawBehind {
@@ -409,7 +446,15 @@ fun LiquidGlassSurface(
                         Modifier
                     }
                 )
-                .border(width = if (colors.isDark) 0.6.dp else 0.85.dp, brush = borderBrush, shape = shape)
+                .border(
+                    width = when {
+                        a11y.highContrast -> 1.2.dp
+                        colors.isDark -> 0.6.dp
+                        else -> 0.85.dp
+                    },
+                    brush = borderBrush,
+                    shape = shape,
+                )
                 .then(clickModifier),
             content = content,
         )
@@ -418,8 +463,9 @@ fun LiquidGlassSurface(
 
 /**
  * Circular Liquid Glass icon button with true spherical lens refraction, tactile press
- * illumination, and optional unclipped notification dot or counter badge ([showBadgeDot] /
- * [badgeCount]) positioned cleanly outside the circular glass clip boundary.
+ * illumination, minimum [minTouchTarget] hit area (`48.dp` by default for Android accessibility),
+ * and optional unclipped notification dot or counter badge ([showBadgeDot] / [badgeCount])
+ * positioned cleanly outside the circular glass clip boundary.
  */
 @Composable
 fun LiquidGlassCircleButton(
@@ -428,51 +474,70 @@ fun LiquidGlassCircleButton(
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 42.dp,
-    iconSize: Dp = 20.dp,
+    size: Dp = 44.dp,
+    iconSize: Dp = LiquidGlassTheme.spacing.iconMd,
+    minTouchTarget: Dp = LiquidGlassTheme.spacing.minTouchTarget,
     crystalClear: Boolean = false,
+    clearDimmingAlpha: Float = 0f,
     iconTint: Color = LiquidGlassTheme.colors.labelPrimary,
     showBadgeDot: Boolean = false,
     badgeCount: Int = 0,
     badgeColor: Color = LiquidGlassTheme.colors.secondaryAccent,
-    badgeContentColor: Color = Color.White,
+    badgeContentColor: Color = LiquidGlassTheme.colors.onSecondaryAccent,
 ) {
     val hasBadge = badgeCount > 0 || showBadgeDot
+    val interactionSource = remember { MutableInteractionSource() }
+    val badgeOffset = LiquidGlassTheme.spacing.space025
+
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        LiquidGlassSurface(
-            backdrop = backdrop,
-            shape = CircleShape,
-            blurRadius = if (crystalClear) 2.8.dp else 4.5.dp,
-            refractionHeight = if (crystalClear) 15.dp else 11.dp,
-            refractionAmount = if (crystalClear) 28.dp else 20.dp,
-            chromaticAberration = true,
-            crystalClear = crystalClear,
-            elevation = 8.dp,
-            onClick = onClick,
-            modifier = Modifier.fillMaxSize(),
+        Box(
+            modifier = Modifier.size(size),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = iconTint,
-                modifier = Modifier
-                    .size(iconSize)
-                    .align(Alignment.Center),
-            )
-        }
-        if (hasBadge) {
-            LiquidGlassBadge(
-                count = badgeCount,
-                showDot = showBadgeDot,
-                containerColor = badgeColor,
-                contentColor = badgeContentColor,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp),
-            )
+            LiquidGlassSurface(
+                backdrop = backdrop,
+                shape = CircleShape,
+                blurRadius = if (crystalClear) 2.8.dp else 4.5.dp,
+                refractionHeight = if (crystalClear) 15.dp else 11.dp,
+                refractionAmount = if (crystalClear) 28.dp else 20.dp,
+                chromaticAberration = true,
+                crystalClear = crystalClear,
+                clearDimmingAlpha = clearDimmingAlpha,
+                elevation = 8.dp,
+                interactionSource = interactionSource,
+                onClick = null,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .align(Alignment.Center),
+                )
+            }
+            if (hasBadge) {
+                LiquidGlassBadge(
+                    count = badgeCount,
+                    showDot = showBadgeDot,
+                    containerColor = badgeColor,
+                    contentColor = badgeContentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = badgeOffset, y = -badgeOffset),
+                )
+            }
         }
     }
 }
@@ -489,15 +554,19 @@ fun LiquidGlassToastPill(
     iconTint: Color = LiquidGlassTheme.colors.accent,
 ) {
     val colors = LiquidGlassTheme.colors
+    val spacing = LiquidGlassTheme.spacing
+    val typography = LiquidGlassTheme.typography
     LiquidGlassSurface(
         backdrop = backdrop,
         shape = CircleShape,
         strongTint = true,
         elevation = 14.dp,
-        modifier = modifier,
+        modifier = modifier.semantics {
+            liveRegion = LiveRegionMode.Polite
+        },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = spacing.space200, vertical = spacing.space150),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -505,15 +574,14 @@ fun LiquidGlassToastPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(spacing.iconMd),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(spacing.space100))
             }
             Text(
                 text = message,
+                style = typography.footnoteEmphasized,
                 color = colors.labelPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -529,16 +597,21 @@ fun BoxScope.LiquidGlassToastHost(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     iconTint: Color = LiquidGlassTheme.colors.accent,
-    extraTopPadding: Dp = 10.dp,
+    extraTopPadding: Dp = LiquidGlassTheme.spacing.space100,
 ) {
     val stableStatusBarTop = LocalStableStatusBarTop.current
+    val spacing = LiquidGlassTheme.spacing
     AnimatedVisibility(
         visible = message != null,
         enter = slideInVertically { -it } + fadeIn(tween(180)),
         exit = slideOutVertically { -it } + fadeOut(tween(150)),
         modifier = modifier
             .align(Alignment.TopCenter)
-            .padding(top = stableStatusBarTop + extraTopPadding, start = 20.dp, end = 20.dp),
+            .padding(
+                top = stableStatusBarTop + extraTopPadding,
+                start = spacing.space200,
+                end = spacing.space200,
+            ),
     ) {
         LiquidGlassToastPill(
             message = message.orEmpty(),

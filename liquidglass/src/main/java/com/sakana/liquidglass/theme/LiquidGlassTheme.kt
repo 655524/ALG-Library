@@ -56,10 +56,14 @@ data class LiquidGlassColors(
     val labelTertiary: Color,
     /** Primary accent tint for active nav pills, sliders, segmented controls, and primary CTAs. */
     val accent: Color,
+    /** Accessible foreground color paired on top of [accent] surfaces. */
+    val onAccent: Color = Color.White,
     val accentSoftBg: Color,
     val accentSoftText: Color,
     /** Optional secondary accent (e.g. Koi Coral) for highlights & dual-tone pulse orbs. */
     val secondaryAccent: Color,
+    /** Accessible foreground color paired on top of [secondaryAccent] surfaces/badges. */
+    val onSecondaryAccent: Color = Color(0xFF210A08),
     val secondaryAccentSoftBg: Color,
     val destructive: Color,
     val success: Color,
@@ -73,9 +77,11 @@ data class LiquidGlassColors(
 
 fun lightLiquidGlassColors(
     accent: Color = AppleBlueLight,
+    onAccent: Color = Color.White,
     accentSoftBg: Color = Color(0xFFE5F1FF),
     accentSoftText: Color = Color(0xFF006AE0),
     secondaryAccent: Color = KoiCoral,
+    onSecondaryAccent: Color = Color(0xFF210A08),
     secondaryAccentSoftBg: Color = Color(0xFFFFECE9),
     background: Color = Color(0xFFF5F5F7),
 ): LiquidGlassColors = LiquidGlassColors(
@@ -87,14 +93,16 @@ fun lightLiquidGlassColors(
     divider = Color(0xFFE2E2E7),
     labelPrimary = Color(0xFF111113),
     labelSecondary = Color(0xFF686870),
-    labelTertiary = Color(0xFF9A9AA2),
+    labelTertiary = Color(0xFF707078),
     accent = accent,
+    onAccent = onAccent,
     accentSoftBg = accentSoftBg,
     accentSoftText = accentSoftText,
     secondaryAccent = secondaryAccent,
+    onSecondaryAccent = onSecondaryAccent,
     secondaryAccentSoftBg = secondaryAccentSoftBg,
     destructive = Color(0xFFFF3B30),
-    success = Color(0xFF34C759),
+    success = Color(0xFF1E7E34),
     glassTint = Color(0xAEFFFFFF),
     glassTintStrong = Color(0xC8F8F8FA),
     glassHighlightTop = Color(0xEEFFFFFF),
@@ -104,9 +112,11 @@ fun lightLiquidGlassColors(
 
 fun darkLiquidGlassColors(
     accent: Color = AppleBlueDark,
+    onAccent: Color = Color.White,
     accentSoftBg: Color = Color(0xFF133256),
     accentSoftText: Color = Color(0xFF54A8FF),
     secondaryAccent: Color = KoiCoralDark,
+    onSecondaryAccent: Color = Color(0xFF210A08),
     secondaryAccentSoftBg: Color = Color(0xFF361D1B),
     background: Color = Color(0xFF000000),
 ): LiquidGlassColors = LiquidGlassColors(
@@ -118,11 +128,13 @@ fun darkLiquidGlassColors(
     divider = Color(0xFF2C2C2E),
     labelPrimary = Color(0xFFFFFFFF),
     labelSecondary = Color(0xFF98989F),
-    labelTertiary = Color(0xFF636366),
+    labelTertiary = Color(0xFF8A8A91),
     accent = accent,
+    onAccent = onAccent,
     accentSoftBg = accentSoftBg,
     accentSoftText = accentSoftText,
     secondaryAccent = secondaryAccent,
+    onSecondaryAccent = onSecondaryAccent,
     secondaryAccentSoftBg = secondaryAccentSoftBg,
     destructive = Color(0xFFFF453A),
     success = Color(0xFF30D158),
@@ -133,6 +145,50 @@ fun darkLiquidGlassColors(
     glassActivePill = Color(0x26FFFFFF),
 )
 
+/**
+ * Returns a high-contrast variant of [this] palette exceeding WCAG AA thresholds
+ * (aligned with Apple HIG `Increase Contrast`).
+ */
+internal fun LiquidGlassColors.withHighContrast(): LiquidGlassColors = if (isDark) {
+    val hcAccent = when (accent) {
+        AppleBlueDark -> Color(0xFF409CFF)
+        else -> accent
+    }
+    val hcOnAccent = when (accent) {
+        AppleBlueDark -> Color(0xFF061529)
+        MistSeaTealDark -> Color(0xFF071A1D)
+        else -> onAccent
+    }
+    copy(
+        labelPrimary = Color.White,
+        labelSecondary = Color(0xFFD1D1D6),
+        labelTertiary = Color(0xFFAEAEB2),
+        divider = Color(0xFF545458),
+        accent = hcAccent,
+        onAccent = hcOnAccent,
+        destructive = Color(0xFFFF6961),
+        glassTint = Color(0xE61C1C1E),
+        glassTintStrong = Color(0xF51C1C1E),
+    )
+} else {
+    val hcAccent = when (accent) {
+        AppleBlueLight -> Color(0xFF0040DD)
+        MistSeaTeal -> Color(0xFF2F565B)
+        else -> accent
+    }
+    copy(
+        labelPrimary = Color.Black,
+        labelSecondary = Color(0xFF3A3A3C),
+        labelTertiary = Color(0xFF545458),
+        divider = Color(0xFF8E8E93),
+        accent = hcAccent,
+        onAccent = Color.White,
+        destructive = Color(0xFFC71F16),
+        glassTint = Color(0xE6FFFFFF),
+        glassTintStrong = Color(0xF5F8F8FA),
+    )
+}
+
 /** Built-in curated presets extracted from AndroidReader & AI-Timetable. */
 object LiquidGlassPalettes {
     val AppleLight: LiquidGlassColors = lightLiquidGlassColors()
@@ -140,17 +196,21 @@ object LiquidGlassPalettes {
 
     val SakanaLight: LiquidGlassColors = lightLiquidGlassColors(
         accent = MistSeaTeal,
+        onAccent = Color.White,
         accentSoftBg = Color(0xFFE4F0F2),
         accentSoftText = Color(0xFF396166),
         secondaryAccent = KoiCoral,
+        onSecondaryAccent = Color(0xFF210A08),
         secondaryAccentSoftBg = Color(0xFFFFECE9),
     )
 
     val SakanaDark: LiquidGlassColors = darkLiquidGlassColors(
         accent = MistSeaTealDark,
+        onAccent = Color(0xFF071A1D),
         accentSoftBg = Color(0xFF172C2F),
         accentSoftText = Color(0xFF84BFC7),
         secondaryAccent = KoiCoralDark,
+        onSecondaryAccent = Color(0xFF210A08),
         secondaryAccentSoftBg = Color(0xFF361D1B),
     )
 }
@@ -166,6 +226,21 @@ val LocalStableStatusBarTop = compositionLocalOf { 0.dp }
 object LiquidGlassTheme {
     val colors: LiquidGlassColors
         @Composable get() = LocalLiquidGlassColors.current
+
+    val spacing: LiquidGlassSpacing
+        @Composable get() = LocalLiquidGlassSpacing.current
+
+    val typography: LiquidGlassTypography
+        @Composable get() = LocalLiquidGlassTypography.current
+
+    val radii: LiquidGlassRadii
+        @Composable get() = LocalLiquidGlassRadii.current
+
+    val accessibility: LiquidGlassAccessibilityConfig
+        @Composable get() = LocalLiquidGlassAccessibility.current
+
+    val layout: LiquidGlassLayoutMetrics
+        @Composable get() = LocalLiquidGlassLayoutMetrics.current
 }
 
 /**
@@ -218,10 +293,26 @@ fun rememberLiquidGlassBackdrop(
 fun LiquidGlassTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     colors: LiquidGlassColors = if (darkTheme) LiquidGlassPalettes.AppleDark else LiquidGlassPalettes.AppleLight,
+    spacing: LiquidGlassSpacing = LiquidGlassSpacing(),
+    typography: LiquidGlassTypography = LiquidGlassTypography(),
+    radii: LiquidGlassRadii = LiquidGlassRadii(),
+    reduceTransparency: Boolean = false,
+    highContrast: Boolean = false,
     configureSystemBars: Boolean = false,
     provideStableStatusBarTop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val resolvedColors = remember(colors, highContrast) {
+        if (highContrast) colors.withHighContrast() else colors
+    }
+    val accessibilityConfig = remember(reduceTransparency, highContrast) {
+        LiquidGlassAccessibilityConfig(
+            reduceTransparency = reduceTransparency,
+            highContrast = highContrast,
+        )
+    }
+    val layoutMetrics = rememberLiquidGlassLayoutMetrics()
+
     if (configureSystemBars) {
         val view = LocalView.current
         if (!view.isInEditMode) {
@@ -233,8 +324,8 @@ fun LiquidGlassTheme(
                     @Suppress("DEPRECATION")
                     window.navigationBarColor = Color.Transparent.toArgb()
                     val controller = WindowCompat.getInsetsController(window, view)
-                    controller.isAppearanceLightStatusBars = !colors.isDark
-                    controller.isAppearanceLightNavigationBars = !colors.isDark
+                    controller.isAppearanceLightStatusBars = !resolvedColors.isDark
+                    controller.isAppearanceLightNavigationBars = !resolvedColors.isDark
                 }
             }
         }
@@ -243,13 +334,23 @@ fun LiquidGlassTheme(
     if (provideStableStatusBarTop) {
         val stableTop = rememberStableStatusBarTop()
         CompositionLocalProvider(
-            LocalLiquidGlassColors provides colors,
+            LocalLiquidGlassColors provides resolvedColors,
+            LocalLiquidGlassSpacing provides spacing,
+            LocalLiquidGlassTypography provides typography,
+            LocalLiquidGlassRadii provides radii,
+            LocalLiquidGlassAccessibility provides accessibilityConfig,
+            LocalLiquidGlassLayoutMetrics provides layoutMetrics,
             LocalStableStatusBarTop provides stableTop,
             content = content,
         )
     } else {
         CompositionLocalProvider(
-            LocalLiquidGlassColors provides colors,
+            LocalLiquidGlassColors provides resolvedColors,
+            LocalLiquidGlassSpacing provides spacing,
+            LocalLiquidGlassTypography provides typography,
+            LocalLiquidGlassRadii provides radii,
+            LocalLiquidGlassAccessibility provides accessibilityConfig,
+            LocalLiquidGlassLayoutMetrics provides layoutMetrics,
             content = content,
         )
     }
